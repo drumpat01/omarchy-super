@@ -2,6 +2,23 @@
 
 An upgrade-safe workstation overlay for **Omarchy Linux** that turns stock Omarchy into an always-on, remotely-accessible AI-agent & cross-OS workstation—without forking `/usr/share/omarchy`.
 
+## Install (One Command)
+
+```bash
+curl -fsSL https://github.com/drumpat01/omarchy-super/raw/main/install.sh | bash
+```
+
+This clones the repo into `~/Projects/omarchy-super` and applies all portable components (theme, branding, `★ SUPER` bar plugin, Super menu, Fastfetch, scripts, systemd automation, and post-update hook).
+
+- Include Hyprland Lua overrides too (desktop bindings/layout):
+  ```bash
+  curl -fsSL https://github.com/drumpat01/omarchy-super/raw/main/install.sh | bash -s -- --all
+  ```
+- Optional boot splash logo (prompts for `sudo`):
+  ```bash
+  omarchy-super-install-plymouth
+  ```
+
 ## Highlights
 
 - **Branded Identity & Theme (`Omarchy Super`)**: Evolved geometric vector mark & wordmark, custom About & Screensaver art, Fastfetch `OS: Omarchy Super` config, Plymouth boot logo installer, and a dark obsidian + electric emerald (`#34e89e`) theme with 3 wallpapers.
