@@ -1,54 +1,73 @@
-# Omarchy Super
+<p align="center">
+  <img src="docs/banner.png" alt="Omarchy Super" width="100%">
+</p>
 
-An upgrade-safe workstation overlay for **Omarchy Linux** that turns stock Omarchy into an always-on, remotely-accessible AI-agent & cross-OS workstation—without forking `/usr/share/omarchy`.
+<p align="center">
+  <strong>An upgrade-safe workstation overlay for Omarchy Linux.</strong><br>
+  Zero core forks · Built for remote access, AI agents, and multi-machine workflows.
+</p>
 
-## Install (One Command)
+<p align="center">
+  <img src="https://img.shields.io/badge/Omarchy-4.6%2B-34e89e?style=flat-square&labelColor=0d1117" alt="Omarchy 4.6+">
+  <img src="https://img.shields.io/badge/Core%20Forks-0-34e89e?style=flat-square&labelColor=0d1117" alt="Zero Core Forks">
+  <img src="https://img.shields.io/badge/License-MIT-34e89e?style=flat-square&labelColor=0d1117" alt="MIT License">
+</p>
+
+---
+
+## Install
 
 ```bash
 curl -fsSL https://github.com/drumpat01/omarchy-super/raw/main/install.sh | bash
 ```
 
-This clones the repo into `~/Projects/omarchy-super` and applies all portable components (theme, branding, `★ SUPER` bar plugin, Super menu, Fastfetch, scripts, systemd automation, and post-update hook).
+Installs into `~/Projects/omarchy-super` and applies the portable overlay without touching `~/.config/hypr/`.
 
-- Include Hyprland Lua overrides too (desktop bindings/layout):
-  ```bash
-  curl -fsSL https://github.com/drumpat01/omarchy-super/raw/main/install.sh | bash -s -- --all
-  ```
-- Optional boot splash logo (prompts for `sudo`):
-  ```bash
-  omarchy-super-install-plymouth
-  ```
+- **Include desktop Hyprland overrides:** `... | bash -s -- --all`
+- **Optional Plymouth boot logo (sudo):** `omarchy-super-install-plymouth`
 
-## Highlights
+## What’s Included
 
-- **Branded Identity & Theme (`Omarchy Super`)**: Evolved geometric vector mark & wordmark, custom About & Screensaver art, Fastfetch `OS: Omarchy Super` config, Plymouth boot logo installer, and a dark obsidian + electric emerald (`#34e89e`) theme with 3 wallpapers.
-- **Top-Bar `★ SUPER` Quickshell Pill & PopupCard (`patrick.super`)**: Live indicator for Remote Mode and active Agent WS 9 windows. Left-click opens a native **PopupCard** dashboard (live stack status, Desk ↔ Remote switch, quick actions), right-click opens **Mission Control**, middle-click peeks **Agent Workspace 9**.
-- **Super Command Hub (`omarchy-menu.jsonc`)**: Unified root submenu for Mission Control, Workstation Mode (Desk/Remote), FastDesk/VNC monitor switching, Homeworld, macOS VM (Simbox), Deadbolt, Super Doctor, Diagnostics, and Reboot to Windows.
-- **Seamless Desk Mode ↔ Remote Mode (`omarchy-super-mode` + `omarchy-super-remote-watch.service`)**: Zero-reload Hyprland keyword toggle between full glass/animations/RGB (`desk`) and opaque, animation-free streaming mode (`remote`), with automatic switching when Sunshine, wayvnc/noVNC, or Gliff sessions connect and disconnect.
-- **Self-Healing Remote Watchdog (`omarchy-super-watchdog.timer`)**: Disconnect-safe 5-minute systemd timer that checks all enabled remote/agent user services and automatically restarts only failed/inactive units.
-- **Agent Mode (Workspace 9)**: Auto-isolates `agent-browser`, `cua-browser`, and `playwright` windows to persistent WS 9 without stealing focus, paired with `omarchy-super-agent-peek` (`Super+Shift+9`) and a dedicated emerald `9 AGENT` slice in `workspace-radial-menu`.
-- **Mission Control Super Stack**: Native Start / Stop / Restart controls for all 13 Omarchy Super user services right in `missioncontrol` (`Super+Shift+M`).
+- **Theme & Branding:** Obsidian + electric emerald (`#34e89e`) theme, 3 wallpapers, custom vector art, Plymouth logo, and Fastfetch `OS: Omarchy Super`.
+- **`★ SUPER` Top-Bar HUD (`patrick.super`):** Live mode/agent indicator with a native PopupCard dashboard.
+- **Super Menu + Update Integration:** Unified **Super** submenu plus **Update → Omarchy Super** right inside Omarchy’s native Update menu.
+- **Auto Desk ↔ Remote Mode:** Watches Sunshine, noVNC, and Gliff sessions and switches Hyprland keywords without reloads or stream stutter.
+- **Agent Workspace 9 & Self-Healing Watchdog:** Isolates autonomous agent browsers to WS 9 with one-key peek, backed by a 5-minute systemd watchdog.
+- **Automatic Post-Update Hook:** Verifies health on every `omarchy update` (`source` checks drift; `client` pulls latest updates automatically).
 
-## Quick Commands
+## Commands
 
 ```bash
-omarchy-super status                  # Compact workstation summary
-omarchy-super doctor                  # Full health check across services, configs & binaries
-omarchy-super update                  # Pull latest from GitHub and re-apply portable overlay
-omarchy-super role [source|client]    # Set machine role (source = authoring desktop, client = laptop)
-omarchy-super sync                    # Snapshot live $HOME configs back into this repo
-omarchy-super apply                   # Deploy branding, theme, plugin, menu, fastfetch, scripts & hooks
-omarchy-super apply --all             # Deploy everything including Hyprland Lua overrides
-omarchy-super-install-plymouth        # Install 800x188 Plymouth boot logo (requires sudo)
+omarchy-super status                  # Compact one-line summary
+omarchy-super doctor                  # Health check (machine-aware)
+omarchy-super update                  # Pull latest from GitHub and apply
+omarchy-super role [source|client]    # Set machine role (default: client)
+omarchy-super sync                    # Snapshot live configs into this repo
+omarchy-super apply [--all]           # Apply portable overlay (or + Hyprland)
 ```
 
-## Keybindings
+## Multi-Machine Workflow
+
+- **Desktop (`source`):** Edit → `omarchy-super sync` → commit & push.
+- **Laptop (`client`):** Click **Omarchy Menu → Update → Omarchy Super** (or run `omarchy-super update`). Also updates automatically during `omarchy update`.
+
+## Keybindings *(with `--all`)*
 
 | Shortcut | Action |
 | --- | --- |
-| `Super + Shift + M` | Launch Mission Control |
-| `Super + Shift + 9` | Peek Agent Workspace (WS 9) and snap back |
-| `Super + Shift + R` | Toggle Desk Mode / Remote Mode |
+| `Super + Shift + M` | Mission Control |
+| `Super + Shift + 9` | Peek Agent Workspace (WS 9) |
+| `Super + Shift + R` | Toggle Desk / Remote Mode |
 | `Super + Alt + M` | Swap monitors live (`DP-1` ↔ `HDMI-A-1`) |
-| `Shift + Mouse Back` | Workspace Radial Menu (1–5 + `9 AGENT`) |
-| `Ctrl + Alt + Shift + D` | Run Hardware Diagnostics |
+| `Shift + Mouse Back` | Workspace Radial Menu (`1–5` + `9 AGENT`) |
+| `Ctrl + Alt + Shift + D` | Hardware Diagnostics |
+
+## Wallpapers
+
+| Horizon | Obsidian Flow | Obsidian Curve |
+| :---: | :---: | :---: |
+| ![](overlay/themes/omarchy-super/backgrounds/1-super-horizon.jpg) | ![](overlay/themes/omarchy-super/backgrounds/2-super-obsidian-flow.jpg) | ![](overlay/themes/omarchy-super/backgrounds/3-super-obsidian-curve.jpg) |
+
+## License
+
+[MIT](LICENSE)
