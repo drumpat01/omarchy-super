@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Omarchy Super post-update hook
+# Runs automatically at the end of `omarchy update` via ~/.config/omarchy/hooks/post-update.d/.
+# - Restores the Omarchy Super Plymouth boot logo if previously installed and overwritten
+# - Syncs live overlay configs into the omarchy-super repo and checks for drift
+# - Runs `omarchy-super doctor` and sends a desktop notification with the result
+# Disconnect-safe: never restarts active remote-access services.
+
+set -uo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+
+SUPER_BIN=$(command -v omarchy-super 2>/dev/null || echo "$HOME/.local/bin/omarchy-super")
+if [[ ! -x "$SUPER_BIN" ]]; then
+  exit 0
+fi
+
+STATE_DIR="$HOME/.local/state/omarchy-super"
+LOG_FILE="$STATE_DIR/post-update.log"
+mkdir -p "$STATE_DIR"
+
+{
+  printf "=== Omarchy Super post-update check (%s) ===\n" "$(date -Is)"
+
+  # 1. Re-apply Plymouth boot logo if previously installed and overwritten by an update.
+  #    Only runs non-interactively using `omarchy update`'s active sudo session.
+  PLYMOUTH_TARGET="/usr/share/plymouth/themes/omarchy/logo.png"
+  PLYMOUTH_BACKUP="/usr/share/plymouth/themes/omarchy/logo.png.omarchy-stock"
+  PLYMOUTH_SOURCE="$HOME/.config/omarchy/branding/plymouth-logo.png"
+  plymouth_restored=0
+  if [[ -f "$PLYMOUTH_BACKUP" && -f "$PLYMOUTH_SOURCE" ]]; then
+    if ! cmp -s "$PLYMOUTH_SOURCE" "$PLYMOUTH_TARGET" 2>/dev/null; then
+      if sudo -n true 2>/dev/null && command -v omarchy-super-install-plymouth >/dev/null 2>&1; then
+        echo "Plymouth logo was overwritten by update — restoring Omarchy Super logo..."
+        if omarchy-super-install-plymouth; then
+          plymouth_restored=1
+        fi
+      fi
+    fi
+  fi
+
+  # 2. Sync live overlay configs into the omarchy-super repo and check for drift.
+  SELF_REAL=$(readlink -f "$SUPER_BIN" 2>/dev/null || echo "$SUPER_BIN")
+  REPO_DIR=$(cd "$(dirname "$SELF_REAL")/.." 2>/dev/null && pwd || true)
+  drift_count=0
+  if [[ -n "$REPO_DIR" && -d "$REPO_DIR/.git" ]]; then
+    "$SUPER_BIN" sync || true
+    drift_count=$(git -C "$REPO_DIR" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    echo "Repo drift files after sync: $drift_count"
+  fi
+
+  # 3. Run health check (strip ANSI since output is redirected).
+  doctor_rc=0
+  doctor_out=$("$SUPER_BIN" doctor 2>&1) || doctor_rc=$?
+  printf "%s\n" "$doctor_out"
+} >"$LOG_FILE" 2>&1
+
+summary_line=$(grep -E '^Summary:' "$LOG_FILE" | tail -n 1 | sed 's/^Summary:[[:space:]]*//')
+[[ -z "$summary_line" ]] && summary_line="Check log: $LOG_FILE"
+
+fails=$(printf "%s" "$summary_line" | sed -n 's/.*·[[:space:]]*\([0-9][0-9]*\) fail.*/\1/p')
+warns=$(printf "%s" "$summary_line" | sed -n 's/.*·[[:space:]]*\([0-9][0-9]*\) warn.*/\1/p')
+fails=${fails:-0}
+warns=${warns:-0}
+
+drift_count=$(grep -E '^Repo drift files after sync:' "$LOG_FILE" | tail -n 1 | awk '{print $NF}')
+drift_count=${drift_count:-0}
+
+extra=""
+if (( drift_count > 0 )); then
+  extra=" · ${drift_count} repo drift file(s)"
+fi
+
+echo "Omarchy Super post-update: ${summary_line}${extra}"
+
+if command -v omarchy-notification-send >/dev/null 2>&1; then
+  if (( fails > 0 || doctor_rc != 0 )); then
+    omarchy-notification-send -u critical -g "★" \
+      "Omarchy Super: Update Check Failed" \
+      "${summary_line}${extra}" \
+      --exec omarchy-launch-floating-terminal-with-presentation omarchy-super doctor || true
+  elif (( warns > 0 || drift_count > 0 )); then
+    omarchy-notification-send -u normal -g "★" \
+      "Omarchy Super: Update Check" \
+      "${summary_line}${extra}" \
+      --exec omarchy-launch-floating-terminal-with-presentation omarchy-super doctor || true
+  else
+    omarchy-notification-send -u low -g "★" \
+      "Omarchy Super: Healthy After Update" \
+      "${summary_line}" || true
+  fi
+fi
+
+exit 0

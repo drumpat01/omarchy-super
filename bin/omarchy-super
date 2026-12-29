@@ -4,7 +4,7 @@
 #   omarchy-super doctor              Health check all Omarchy Super components & services
 #   omarchy-super status              Compact one-line workstation summary
 #   omarchy-super sync                Sync live configs from $HOME into this overlay repo
-#   omarchy-super apply [flags...]    Apply overlay to $HOME (--all, --branding, --theme, --plugin, --menu, --fastfetch, --scripts)
+#   omarchy-super apply [flags...]    Apply overlay to $HOME (--all, --branding, --theme, --plugin, --menu, --fastfetch, --scripts, --hooks)
 
 set -euo pipefail
 
@@ -142,6 +142,12 @@ assert "super" in d
     warn "Workspace radial daemon" "not running" ; ((warns+=1))
   fi
 
+  if [[ -x "$HOME/.config/omarchy/hooks/post-update.d/omarchy-super.hook" ]]; then
+    ok "Post-update hook" "installed (post-update.d)" ; ((pass+=1))
+  else
+    warn "Post-update hook" "missing — run: omarchy-super apply --hooks" ; ((warns+=1))
+  fi
+
   local cur_mode
   cur_mode=$("$HOME/.local/bin/omarchy-super-mode" status 2>/dev/null || echo "desk")
   ok "Workstation mode" "$cur_mode" ; ((pass+=1))
@@ -201,6 +207,7 @@ cmd_sync() {
     "$OVERLAY_DIR/fastfetch" \
     "$OVERLAY_DIR/bin" \
     "$OVERLAY_DIR/systemd/user" \
+    "$OVERLAY_DIR/hooks/post-update.d" \
     "$OVERLAY_DIR/hypr"
 
   cp -a "$HOME/.config/omarchy/branding/." "$OVERLAY_DIR/branding/"
@@ -221,6 +228,10 @@ cmd_sync() {
     fi
   done
 
+  if [[ -f "$HOME/.config/omarchy/hooks/post-update.d/omarchy-super.hook" ]]; then
+    install -m 0755 "$HOME/.config/omarchy/hooks/post-update.d/omarchy-super.hook" "$OVERLAY_DIR/hooks/post-update.d/omarchy-super.hook"
+  fi
+
   # Copy Hyprland overrides cleanly
   for hf in hyprland.lua bindings.lua looknfeel.lua autostart.lua; do
     if [[ -f "$HOME/.config/hypr/$hf" ]]; then
@@ -232,19 +243,20 @@ cmd_sync() {
 }
 
 cmd_apply() {
-  local do_branding=0 do_theme=0 do_plugin=0 do_menu=0 do_fastfetch=0 do_scripts=0 do_hypr=0
+  local do_branding=0 do_theme=0 do_plugin=0 do_menu=0 do_fastfetch=0 do_scripts=0 do_hooks=0 do_hypr=0
   if (( $# == 0 )); then
-    do_branding=1; do_theme=1; do_plugin=1; do_menu=1; do_fastfetch=1; do_scripts=1
+    do_branding=1; do_theme=1; do_plugin=1; do_menu=1; do_fastfetch=1; do_scripts=1; do_hooks=1
   else
     for arg in "$@"; do
       case "$arg" in
-        --all)       do_branding=1; do_theme=1; do_plugin=1; do_menu=1; do_fastfetch=1; do_scripts=1; do_hypr=1 ;;
+        --all)       do_branding=1; do_theme=1; do_plugin=1; do_menu=1; do_fastfetch=1; do_scripts=1; do_hooks=1; do_hypr=1 ;;
         --branding)  do_branding=1 ;;
         --theme)     do_theme=1 ;;
         --plugin)    do_plugin=1 ;;
         --menu)      do_menu=1 ;;
         --fastfetch) do_fastfetch=1 ;;
         --scripts)   do_scripts=1 ;;
+        --hooks)     do_hooks=1 ;;
         --hypr)      do_hypr=1 ;;
         *) echo "Unknown flag: $arg" >&2; exit 1 ;;
       esac
@@ -292,6 +304,13 @@ cmd_apply() {
     ln -sf "$REPO_DIR/bin/omarchy-super" "$HOME/.local/bin/omarchy-super"
     echo "Applied scripts and systemd automation."
   fi
+  if (( do_hooks )); then
+    mkdir -p "$HOME/.config/omarchy/hooks/post-update.d"
+    for f in "$OVERLAY_DIR/hooks/post-update.d/"*; do
+      [[ -f "$f" ]] && install -m 0755 "$f" "$HOME/.config/omarchy/hooks/post-update.d/$(basename "$f")"
+    done
+    echo "Applied Omarchy hooks."
+  fi
   if (( do_hypr )); then
     mkdir -p "$HOME/.config/hypr"
     for hf in hyprland.lua bindings.lua looknfeel.lua autostart.lua; do
@@ -316,7 +335,7 @@ Commands:
   status                   Print compact one-line status summary
   sync                     Snapshot live configs from $HOME into this repo
   apply [flags...]         Deploy overlay to $HOME:
-                             (no flags)   branding, theme, plugin, menu, fastfetch, scripts
+                             (no flags)   branding, theme, plugin, menu, fastfetch, scripts, hooks
                              --all        everything above + Hyprland Lua overrides
                              --branding   ~/.config/omarchy/branding/
                              --theme      ~/.config/omarchy/themes/omarchy-super/
@@ -324,6 +343,7 @@ Commands:
                              --menu       ~/.config/omarchy/extensions/omarchy-menu.jsonc
                              --fastfetch  ~/.config/fastfetch/config.jsonc
                              --scripts    ~/.local/bin/omarchy-super-* & helpers
+                             --hooks      ~/.config/omarchy/hooks/post-update.d/
                              --hypr       ~/.config/hypr/{hyprland,bindings,looknfeel,autostart}.lua
 EOF
     ;;

@@ -22,6 +22,7 @@ This repository is the canonical home for **Omarchy Super**, an upgrade-safe wor
 - `overlay/fastfetch/config.jsonc` — Fastfetch config displaying `OS: Omarchy Super`
 - `overlay/bin/` — Helper scripts (`omarchy-super-mode`, `omarchy-super-agent-peek`, `omarchy-super-remote-watcher`, `omarchy-super-watchdog`, `omarchy-super-install-plymouth`, etc.)
 - `overlay/systemd/user/` — Auto Remote Mode watcher and 5-minute self-healing watchdog timer
+- `overlay/hooks/post-update.d/` — Automatic post-update sync, health check, and notification hook
 - `overlay/hypr/` — Hyprland Lua overrides (Agent WS 9 isolation, bindings, looknfeel, autostart)
 
 ## Common Workflows
