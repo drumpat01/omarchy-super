@@ -339,6 +339,10 @@ cmd_apply() {
     mkdir -p "$HOME/.config/omarchy/themes/omarchy-super"
     cp -a "$OVERLAY_DIR/themes/omarchy-super/." "$HOME/.config/omarchy/themes/omarchy-super/"
     omarchy theme set "Omarchy Super" >/dev/null 2>&1 || true
+    omarchy theme bg intro enable >/dev/null 2>&1 || true
+    if [[ -f "$HOME/.config/omarchy/themes/omarchy-super/backgrounds/0-super-flight.jpg" ]]; then
+      omarchy theme bg set "$HOME/.config/omarchy/themes/omarchy-super/backgrounds/0-super-flight.jpg" >/dev/null 2>&1 || true
+    fi
     echo "Applied omarchy-super theme."
   fi
   if (( do_plugin )); then
