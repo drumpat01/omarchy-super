@@ -277,6 +277,9 @@ cmd_apply() {
   if (( do_plugin )); then
     mkdir -p "$HOME/.config/omarchy/plugins/patrick.super"
     cp -a "$OVERLAY_DIR/plugins/patrick.super/." "$HOME/.config/omarchy/plugins/patrick.super/"
+    if ! grep -q '"patrick.super"' "$HOME/.config/omarchy/shell.json" 2>/dev/null; then
+      omarchy plugin enable patrick.super left >/dev/null 2>&1 || true
+    fi
     omarchy-restart-shell >/dev/null 2>&1 || omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
     echo "Applied patrick.super bar plugin."
   fi
