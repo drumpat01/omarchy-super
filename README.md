@@ -64,9 +64,9 @@ omarchy-super apply [--all]           # Apply portable overlay (or + Hyprland)
 
 ## Wallpapers
 
-| Horizon | Obsidian Flow | Obsidian Curve |
-| :---: | :---: | :---: |
-| ![](overlay/themes/omarchy-super/backgrounds/1-super-horizon.jpg) | ![](overlay/themes/omarchy-super/backgrounds/2-super-obsidian-flow.jpg) | ![](overlay/themes/omarchy-super/backgrounds/3-super-obsidian-curve.jpg) |
+| Super Flight *(Animated Intro)* | Horizon | Obsidian Flow | Obsidian Curve |
+| :---: | :---: | :---: | :---: |
+| ![](overlay/themes/omarchy-super/backgrounds/0-super-flight.jpg) | ![](overlay/themes/omarchy-super/backgrounds/1-super-horizon.jpg) | ![](overlay/themes/omarchy-super/backgrounds/2-super-obsidian-flow.jpg) | ![](overlay/themes/omarchy-super/backgrounds/3-super-obsidian-curve.jpg) |
 
 ## License
 
