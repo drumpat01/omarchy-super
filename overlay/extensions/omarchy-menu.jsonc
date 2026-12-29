@@ -1,0 +1,154 @@
+{
+  // Extend the Quickshell Omarchy menu with JSONC.
+  //
+  // IDs are object keys. The parent is inferred from the dotted id, so
+  // "super.remote" appears under "super", and "super" appears on the
+  // root menu. Reuse an existing id to override/extend it.
+
+  // Omarchy Super command hub
+  "super": {
+    "icon": "",
+    "label": "Super",
+    "title": "Omarchy Super",
+    "description": "Omarchy Super workstation controls",
+    "aliases": ["omarchy-super", "workstation"],
+    "important": true
+  },
+  "super.mission-control": {
+    "icon": "󰕮",
+    "label": "Mission Control",
+    "description": "System metrics, agents, projects, and services",
+    "action": "uwsm-app -- $HOME/.local/bin/missioncontrol"
+  },
+  "super.agent-workspace": {
+    "icon": "󰚩",
+    "label": "Peek Agent Workspace (WS 9)",
+    "description": "Toggle between your current workspace and Agent WS 9",
+    "action": "$HOME/.local/bin/omarchy-super-agent-peek"
+  },
+  "super.mode": {
+    "icon": "󰔎",
+    "label": "Workstation Mode",
+    "description": "Switch between Desk Mode and low-latency Remote Mode"
+  },
+  "super.mode.desk": {
+    "icon": "󰍹",
+    "label": "Desk Mode",
+    "description": "Full transparency, animations, and keyboard RGB",
+    "checked": "[[ $($HOME/.local/bin/omarchy-super-mode status) == \"desk\" ]]",
+    "action": "$HOME/.local/bin/omarchy-super-mode desk"
+  },
+  "super.mode.remote": {
+    "icon": "󰢹",
+    "label": "Remote Mode",
+    "description": "Opaque windows, animations off, RGB dimmed for streaming",
+    "checked": "[[ $($HOME/.local/bin/omarchy-super-mode status) == \"remote\" ]]",
+    "action": "$HOME/.local/bin/omarchy-super-mode remote"
+  },
+  "super.mode.toggle": {
+    "icon": "󰯍",
+    "label": "Toggle Desk / Remote Mode",
+    "action": "$HOME/.local/bin/omarchy-super-mode toggle"
+  },
+  "super.remote": {
+    "icon": "󰢹",
+    "label": "Remote Desktop",
+    "description": "FastDesk (Sunshine), VNC, and monitor controls"
+  },
+  "super.remote.fastdesk-left": {
+    "icon": "󰍹",
+    "label": "FastDesk: Left Monitor (DP-1)",
+    "checked": "[[ $($HOME/.local/bin/fastdesk-view status) == \"left\" ]]",
+    "action": "$HOME/.local/bin/fastdesk-view left"
+  },
+  "super.remote.fastdesk-right": {
+    "icon": "󰍹",
+    "label": "FastDesk: Right Monitor (HDMI-A-1)",
+    "checked": "[[ $($HOME/.local/bin/fastdesk-view status) == \"right\" ]]",
+    "action": "$HOME/.local/bin/fastdesk-view right"
+  },
+  "super.remote.fastdesk-toggle": {
+    "icon": "󰯍",
+    "label": "FastDesk: Toggle Monitor",
+    "action": "$HOME/.local/bin/fastdesk-view toggle"
+  },
+  "super.remote.swap-monitors": {
+    "icon": "󰓡",
+    "label": "Swap Monitors Live",
+    "description": "Swap DP-1 and HDMI-A-1 without reconnecting",
+    "action": "hyprctl dispatch swapactiveworkspaces DP-1 HDMI-A-1"
+  },
+  "super.remote.vnc-left": {
+    "icon": "󰍹",
+    "label": "VNC Desk: Left Monitor",
+    "checked": "[[ $(cat ~/.config/desk-view/last 2>/dev/null) == \"left\" ]]",
+    "action": "$HOME/.local/bin/desk-view left"
+  },
+  "super.remote.vnc-right": {
+    "icon": "󰍹",
+    "label": "VNC Desk: Right Monitor",
+    "checked": "[[ $(cat ~/.config/desk-view/last 2>/dev/null) == \"right\" ]]",
+    "action": "$HOME/.local/bin/desk-view right"
+  },
+  "super.remote.vnc-both": {
+    "icon": "󰍺",
+    "label": "VNC Desk: Both Monitors",
+    "checked": "[[ $(cat ~/.config/desk-view/last 2>/dev/null) == \"both\" ]]",
+    "action": "$HOME/.local/bin/desk-view both"
+  },
+  "super.homeworld": {
+    "icon": "󰖟",
+    "label": "Homeworld",
+    "description": "Home relay status, Cloudflare routes, and app proxy",
+    "action": "uwsm-app -- homeworld-gui"
+  },
+  "super.macos": {
+    "icon": "",
+    "label": "macOS VM",
+    "description": "Simbox macOS VM launcher and control panel"
+  },
+  "super.macos.launch": {
+    "icon": "󰐊",
+    "label": "Launch macOS VM",
+    "action": "uwsm-app -- $HOME/.local/bin/launch-apple-vm"
+  },
+  "super.macos.control": {
+    "icon": "",
+    "label": "Simbox Control",
+    "action": "uwsm-app -- $HOME/.local/bin/simbox-control"
+  },
+  "super.deadbolt": {
+    "icon": "",
+    "label": "Deadbolt",
+    "description": "P2P password vault",
+    "action": "uwsm-app -- $HOME/.local/bin/deadbolt-ui"
+  },
+  "super.doctor": {
+    "icon": "󰓅",
+    "label": "Super Doctor",
+    "description": "Health check for all Omarchy Super services, tunnels, and configs",
+    "action": "xdg-terminal-exec bash -lc '$HOME/.local/bin/omarchy-super doctor; echo; read -n 1 -s -r -p \"Press any key to close...\"'"
+  },
+  "super.diagnostics": {
+    "icon": "󰙨",
+    "label": "Run Diagnostics",
+    "description": "USB/keyboard health, boot history, and kernel errors",
+    "action": "xdg-terminal-exec $HOME/.local/bin/omarchy-diagnostics"
+  },
+  "super.reboot-to-windows": {
+    "icon": "󰖳",
+    "label": "Reboot to Windows",
+    "description": "Restart once into Windows Boot Manager",
+    "aliases": ["windows", "reboot-to-windows"],
+    "when": "[[ -d /sys/firmware/efi ]]",
+    "action": "omarchy-reboot-windows"
+  },
+
+  // Existing root shortcut
+  "omarchy-control": {
+    "action": "omarchy-control open",
+    "description": "Omarchy Control",
+    "icon": "",
+    "label": "Control Center"
+  }
+}

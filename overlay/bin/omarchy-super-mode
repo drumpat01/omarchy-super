@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Toggle Omarchy Super between Desk Mode and Remote Mode seamlessly (zero hyprctl reload).
+# Usage: omarchy-super-mode [remote|desk|toggle|status|origin] [--auto]
+
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-super"
+STATE_FILE="$STATE_DIR/mode"
+ORIGIN_FILE="$STATE_DIR/mode-origin"
+mkdir -p "$STATE_DIR"
+
+current_mode() {
+  if [[ -f "$STATE_FILE" ]]; then
+    cat "$STATE_FILE"
+  else
+    echo "desk"
+  fi
+}
+
+current_origin() {
+  if [[ -f "$ORIGIN_FILE" ]]; then
+    cat "$ORIGIN_FILE"
+  else
+    echo "manual"
+  fi
+}
+
+ACTION="${1:-status}"
+ORIGIN="manual"
+if [[ "${2:-}" == "--auto" ]]; then
+  ORIGIN="auto"
+fi
+
+if [[ "$ACTION" == "toggle" ]]; then
+  if [[ "$(current_mode)" == "remote" ]]; then
+    ACTION="desk"
+  else
+    ACTION="remote"
+  fi
+fi
+
+notify() {
+  local icon="$1" title="$2" body="$3"
+  if command -v omarchy-notification-send >/dev/null 2>&1; then
+    omarchy-notification-send -g "$icon" "$title" "$body" >/dev/null 2>&1 || true
+  else
+    notify-send "$title" "$body" >/dev/null 2>&1 || true
+  fi
+}
+
+case "$ACTION" in
+  status)
+    current_mode
+    ;;
+  origin)
+    current_origin
+    ;;
+  remote)
+    hyprctl --batch "keyword decoration:active_opacity 1.0 ; keyword decoration:inactive_opacity 1.0 ; keyword decoration:blur:enabled false ; keyword decoration:shadow:enabled false ; keyword animations:enabled false" >/dev/null 2>&1 || true
+    if command -v openrgb >/dev/null 2>&1; then
+      timeout 3 openrgb -d "Razer Huntsman V2 TKL" --mode off >/dev/null 2>&1 &
+    fi
+    echo "remote" > "$STATE_FILE"
+    echo "$ORIGIN" > "$ORIGIN_FILE"
+    if [[ "$ORIGIN" == "auto" ]]; then
+      notify "󰢹" "Omarchy Super · Remote Mode (Auto)" "Remote session detected — opaque windows, animations off, RGB dimmed"
+    else
+      notify "󰢹" "Omarchy Super · Remote Mode" "Opaque windows, animations off, RGB dimmed"
+    fi
+    echo "remote"
+    ;;
+  desk)
+    # Restore Desk Mode seamlessly via hyprctl keywords (no hyprctl reload -> zero stream stutter)
+    hyprctl --batch "keyword decoration:active_opacity 0.9 ; keyword decoration:inactive_opacity 0.9 ; keyword decoration:blur:enabled true ; keyword decoration:shadow:enabled true ; keyword animations:enabled true" >/dev/null 2>&1 || true
+    systemctl --user --no-block restart keyboard-rainbow.service >/dev/null 2>&1 || true
+    echo "desk" > "$STATE_FILE"
+    echo "$ORIGIN" > "$ORIGIN_FILE"
+    if [[ "$ORIGIN" == "auto" ]]; then
+      notify "󰍹" "Omarchy Super · Desk Mode (Auto)" "Remote session ended — transparency, animations, and RGB restored"
+    else
+      notify "󰍹" "Omarchy Super · Desk Mode" "Transparency, animations, and RGB restored"
+    fi
+    echo "desk"
+    ;;
+  *)
+    echo "Usage: omarchy-super-mode [remote|desk|toggle|status|origin] [--auto]" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Self-healing watchdog for Omarchy Super remote & agent user services.
+# Strictly disconnect-safe: NEVER touches already-active services.
+# Only restarts enabled services that are failed or inactive.
+
+set -euo pipefail
+
+WATCHED_SERVICES=(
+  sunshine-desk.service
+  moonlight-web.service
+  fastdesk-helper.service
+  cloudflared-fastdesk.service
+  novnc-desk.service
+  cloudflared-desk.service
+  homeworld-relay.service
+  homeworld-tunnel.service
+  proton-bridge-tailscale-imap.service
+  proton-bridge-tailscale-smtp.service
+  octopus-cua-mcp-bridge.service
+)
+
+notify() {
+  local urgency="$1" title="$2" body="$3"
+  if command -v omarchy-notification-send >/dev/null 2>&1; then
+    omarchy-notification-send -u "$urgency" -g 󰓅 "$title" "$body" >/dev/null 2>&1 || true
+  else
+    notify-send -u "$urgency" "$title" "$body" >/dev/null 2>&1 || true
+  fi
+}
+
+healed=()
+still_down=()
+
+for svc in "${WATCHED_SERVICES[@]}"; do
+  # Skip units that aren't enabled (respect user disabling a service)
+  if ! systemctl --user is-enabled --quiet "$svc" 2>/dev/null; then
+    continue
+  fi
+
+  state=$(systemctl --user is-active "$svc" 2>/dev/null || true)
+  if [[ "$state" == "active" || "$state" == "activating" ]]; then
+    continue
+  fi
+
+  # Service is enabled but down — attempt non-disruptive recovery
+  echo "Watchdog: $svc is $state — restarting..." >&2
+  systemctl --user restart "$svc" >/dev/null 2>&1 || true
+  sleep 2
+  new_state=$(systemctl --user is-active "$svc" 2>/dev/null || true)
+  if [[ "$new_state" == "active" ]]; then
+    healed+=("$svc")
+  else
+    still_down+=("$svc ($new_state)")
+  fi
+done
+
+# Read-only check on system tailscaled
+if ! systemctl is-active --quiet tailscaled.service 2>/dev/null; then
+  still_down+=("tailscaled.service (system)")
+fi
+
+if (( ${#healed[@]} > 0 )); then
+  notify "normal" "Omarchy Super Watchdog" "Auto-recovered: ${healed[*]}"
+fi
+
+if (( ${#still_down[@]} > 0 )); then
+  notify "critical" "Omarchy Super Watchdog Alert" "Still degraded: ${still_down[*]}"
+  exit 1
+fi
+
+exit 0

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Install or restore the Omarchy Super Plymouth boot splash logo.
+# Usage: omarchy-super-install-plymouth [--restore]
+
+set -euo pipefail
+
+PLYMOUTH_DIR="/usr/share/plymouth/themes/omarchy"
+TARGET="$PLYMOUTH_DIR/logo.png"
+BACKUP="$PLYMOUTH_DIR/logo.png.omarchy-stock"
+SOURCE="$HOME/.config/omarchy/branding/plymouth-logo.png"
+
+if [[ "${1:-}" == "--restore" ]]; then
+  if [[ ! -f "$BACKUP" ]]; then
+    echo "No stock backup found at $BACKUP" >&2
+    exit 1
+  fi
+  echo "Restoring stock Omarchy Plymouth logo..."
+  sudo cp -f "$BACKUP" "$TARGET"
+else
+  if [[ ! -f "$SOURCE" ]]; then
+    echo "Missing Omarchy Super Plymouth logo at $SOURCE" >&2
+    exit 1
+  fi
+  if [[ ! -f "$BACKUP" ]]; then
+    echo "Backing up stock Plymouth logo to $BACKUP..."
+    sudo cp -p "$TARGET" "$BACKUP"
+  fi
+  echo "Installing Omarchy Super Plymouth logo to $TARGET..."
+  sudo install -m 0644 "$SOURCE" "$TARGET"
+fi
+
+echo "Rebuilding boot splash / initramfs..."
+if command -v omarchy-boot-rebuild >/dev/null 2>&1; then
+  sudo omarchy-boot-rebuild
+elif command -v limine-mkinitcpio >/dev/null 2>&1; then
+  sudo limine-mkinitcpio
+else
+  sudo mkinitcpio -P
+fi
+
+echo "Done! Reboot to see the updated boot splash."

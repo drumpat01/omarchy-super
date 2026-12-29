@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+entry=$(efibootmgr | awk -F'[* ]' '/Windows Boot Manager/{sub(/^Boot/,"",$1); print $1; exit}')
+if [[ -z $entry ]]; then
+  omarchy-notification-send -u critical "Reboot to Windows" "Windows Boot Manager entry not found in UEFI."
+  exit 1
+fi
+
+cmd=(efibootmgr --bootnext "$entry")
+omarchy-shell -q omarchy.polkit expect "${cmd[*]}" "Set Windows as the next UEFI boot target"
+if pkexec "${cmd[@]}"; then
+  exec omarchy-system reboot
+fi

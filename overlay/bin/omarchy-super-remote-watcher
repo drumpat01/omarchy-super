@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Auto-switch Omarchy Super between Remote Mode and Desk Mode based on live remote sessions.
+# Detects Sunshine/FastDesk streams, wayvnc/noVNC clients, and gliff-server sessions.
+# Respects manual overrides (only switches back to desk if Remote Mode was entered automatically).
+
+set -euo pipefail
+
+MODE_CMD="$HOME/.local/bin/omarchy-super-mode"
+POLL_SECONDS=4
+DISCONNECT_DEBOUNCE=2
+
+is_remote_connected() {
+  # 1. Gliff remote desktop session
+  if pgrep -x -u "$(id -u)" gliff-server >/dev/null 2>&1; then
+    return 0
+  fi
+
+  # 2. Active wayvnc (5900) or noVNC (6080) TCP client
+  if ss -Htn state established '( sport = :5900 or sport = :6080 )' 2>/dev/null | grep -q .; then
+    return 0
+  fi
+
+  # 3. Active Sunshine / FastDesk stream (latest encoder/connect log newer than disconnect)
+  if systemctl --user is-active --quiet sunshine-desk.service 2>/dev/null; then
+    local last_ev
+    last_ev=$(journalctl --user -u sunshine-desk.service -n 80 --no-pager 2>/dev/null \
+      | grep -E 'Creating encoder|CLIENT CONNECTED|CLIENT DISCONNECTED' | tail -n 1 || true)
+    if [[ -n "$last_ev" && "$last_ev" != *"CLIENT DISCONNECTED"* ]]; then
+      return 0
+    fi
+  fi
+
+  return 1
+}
+
+miss_streak=0
+
+while true; do
+  if is_remote_connected; then
+    miss_streak=0
+    if [[ "$("$MODE_CMD" status)" != "remote" ]]; then
+      "$MODE_CMD" remote --auto >/dev/null 2>&1 || true
+    fi
+  else
+    miss_streak=$((miss_streak + 1))
+    if (( miss_streak >= DISCONNECT_DEBOUNCE )); then
+      if [[ "$("$MODE_CMD" status)" == "remote" && "$("$MODE_CMD" origin)" == "auto" ]]; then
+        "$MODE_CMD" desk --auto >/dev/null 2>&1 || true
+      fi
+      miss_streak=$DISCONNECT_DEBOUNCE
+    fi
+  fi
+  sleep "$POLL_SECONDS"
+done

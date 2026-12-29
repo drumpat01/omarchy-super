@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "patrick.super",
+  "name": "Omarchy Super",
+  "version": "1.0.0",
+  "author": "patrick",
+  "description": "Omarchy Super top-bar pill: left-click Super menu, right-click Mission Control, middle-click Agent Workspace",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omarchy Super",
+    "description": "Quick access to the Omarchy Super menu, Mission Control, and Agent Workspace",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

@@ -1,0 +1,17 @@
+#!/bin/bash
+# desk-view [left|right|both] : choose what the remote desktop shows.
+# No argument = reuse the last choice (used at login). Presses are queued.
+state=~/.config/desk-view/last
+exec 9>"$XDG_RUNTIME_DIR/desk-view.lock"; flock 9
+view="${1:-$(cat "$state" 2>/dev/null || echo left)}"
+case "$view" in
+  left)  args="--render-cursor --output=DP-1" ;;
+  right) args="--render-cursor --output=HDMI-A-1" ;;
+  *)     view=both; args="--render-cursor --desktop" ;;
+esac
+echo "$view" > "$state"
+pkill -x wayvnc
+for i in $(seq 50); do pgrep -x wayvnc >/dev/null || break; sleep 0.1; done
+setsid nohup wayvnc $args >/tmp/wayvnc.log 2>&1 </dev/null 9>&- &
+for i in $(seq 50); do ss -ltn | grep -q '127.0.0.1:5900' && break; sleep 0.1; done
+notify-send "Remote desktop" "Showing: $view" 2>/dev/null

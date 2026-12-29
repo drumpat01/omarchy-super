@@ -1,0 +1,13 @@
+[Unit]
+Description=Omarchy Super auto-switch Remote/Desk Mode watcher
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/omarchy-super-remote-watcher
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

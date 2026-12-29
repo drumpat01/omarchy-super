@@ -1,0 +1,7 @@
+[Unit]
+Description=Omarchy Super self-healing remote & agent service watchdog
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/omarchy-super-watchdog

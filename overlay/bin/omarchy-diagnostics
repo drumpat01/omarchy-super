@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Omarchy diagnostics: USB/keyboard health, boot history, recent kernel errors.
+# Writes a copy of the report to ~/diagnostics/ and waits for Enter when run in a terminal.
+
+set -u
+
+OUT_DIR="$HOME/diagnostics"
+mkdir -p "$OUT_DIR"
+REPORT="$OUT_DIR/diagnostics-$(date +%Y%m%d-%H%M%S).txt"
+
+section() { printf '\n==================== %s ====================\n' "$1"; }
+
+{
+  echo "Omarchy diagnostics - $(date)"
+  echo "Host: $(hostname)   Kernel: $(uname -r)"
+
+  section "Boot history"
+  journalctl --list-boots --no-pager 2>&1 | tail -10
+
+  section "USB devices (lsusb)"
+  lsusb 2>&1
+
+  section "Keyboards and input devices"
+  grep -E '^(N: Name|H: Handlers)' /proc/bus/input/devices 2>&1
+
+  section "Razer keyboard present now?"
+  if lsusb | grep -qi '1532:'; then
+    echo "YES - Razer device found on USB"
+  else
+    echo "NO - Razer device not on USB right now"
+  fi
+
+  section "USB controllers (PCIe)"
+  lspci -nn 2>/dev/null | grep -i 'usb controller'
+
+  section "Kernel USB errors - current boot"
+  journalctl -k -b 0 --no-pager 2>&1 | grep -iE 'usb|xhci|hub|enumerate|descriptor|not accepting|disconnect|over-current' | grep -viE 'New USB device|Product:|Manufacturer:|SerialNumber:|strings:' | tail -40
+
+  section "Kernel USB errors - previous boot"
+  journalctl -k -b -1 --no-pager 2>&1 | grep -iE 'usb|xhci|hub|enumerate|descriptor|not accepting|disconnect|over-current' | grep -viE 'New USB device|Product:|Manufacturer:|SerialNumber:|strings:' | tail -40
+
+  section "Enumeration failures across recent boots"
+  for b in -4 -3 -2 -1 0; do
+    n=$(journalctl -k -b $b --no-pager 2>/dev/null | grep -cE 'device descriptor read|not accepting address|unable to enumerate')
+    echo "boot $b: $n enumeration failure line(s)"
+  done
+} 2>&1 | tee "$REPORT"
+
+echo
+echo "Report saved to: $REPORT"
+
+if [ -t 0 ]; then
+  read -rp "Press Enter to close..." _
+fi

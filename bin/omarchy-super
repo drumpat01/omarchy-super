@@ -1,0 +1,334 @@
+#!/usr/bin/env bash
+# omarchy-super — CLI for the Omarchy Super workstation overlay.
+# Usage:
+#   omarchy-super doctor              Health check all Omarchy Super components & services
+#   omarchy-super status              Compact one-line workstation summary
+#   omarchy-super sync                Sync live configs from $HOME into this overlay repo
+#   omarchy-super apply [flags...]    Apply overlay to $HOME (--all, --branding, --theme, --plugin, --menu, --fastfetch, --scripts)
+
+set -euo pipefail
+
+SELF_PATH=$(readlink -f "${BASH_SOURCE[0]}")
+REPO_DIR=$(cd "$(dirname "$SELF_PATH")/.." && pwd)
+OVERLAY_DIR="$REPO_DIR/overlay"
+
+if [[ -t 1 ]]; then
+  C_GRN=$'\e[32m' C_RED=$'\e[31m' C_YLW=$'\e[33m' C_CYN=$'\e[36m' C_DIM=$'\e[2m' C_BLD=$'\e[1m' C_RST=$'\e[0m'
+else
+  C_GRN="" C_RED="" C_YLW="" C_CYN="" C_DIM="" C_BLD="" C_RST=""
+fi
+
+ok()   { printf "  %s✓%s %-34s %s%s%s\n" "$C_GRN" "$C_RST" "$1" "$C_DIM" "${2:-}" "$C_RST"; }
+warn() { printf "  %s!%s %-34s %s%s%s\n" "$C_YLW" "$C_RST" "$1" "$C_YLW" "${2:-}" "$C_RST"; }
+fail() { printf "  %s✗%s %-34s %s%s%s\n" "$C_RED" "$C_RST" "$1" "$C_RED" "${2:-}" "$C_RST"; }
+hdr()  { printf "\n%s%s%s\n" "$C_BLD$C_CYN" "$1" "$C_RST"; }
+
+SUPER_SERVICES=(
+  sunshine-desk.service
+  moonlight-web.service
+  fastdesk-helper.service
+  cloudflared-fastdesk.service
+  novnc-desk.service
+  cloudflared-desk.service
+  homeworld-relay.service
+  homeworld-tunnel.service
+  proton-bridge-tailscale-imap.service
+  proton-bridge-tailscale-smtp.service
+  octopus-cua-mcp-bridge.service
+  openrgb-server.service
+  keyboard-rainbow.service
+)
+
+SUPER_BINARIES=(
+  omarchy-super-mode
+  omarchy-super-agent-peek
+  omarchy-super-remote-watcher
+  omarchy-super-watchdog
+  omarchy-super-install-plymouth
+  omarchy-diagnostics
+  omarchy-reboot-windows
+  missioncontrol
+  workspace-radial-menu
+  fastdesk-view
+  desk-view
+  launch-apple-vm
+  simbox-control
+  deadbolt-ui
+)
+
+cmd_status() {
+  local ver theme mode ws9 active=0 total=${#SUPER_SERVICES[@]}
+  ver=$(omarchy-version 2>/dev/null || echo "unknown")
+  theme=$(omarchy-theme-current 2>/dev/null || echo "unknown")
+  mode=$("$HOME/.local/bin/omarchy-super-mode" status 2>/dev/null || echo "desk")
+  ws9=$(hyprctl workspaces -j 2>/dev/null | jq -r '[.[] | select(.id == 9) | .windows] | add // 0' 2>/dev/null || echo "0")
+  for svc in "${SUPER_SERVICES[@]}"; do
+    systemctl --user is-active --quiet "$svc" 2>/dev/null && ((active+=1)) || true
+  done
+  printf "Omarchy Super %s | theme: %s | mode: %s | WS9 windows: %s | stack: %d/%d active\n" \
+    "$ver" "$theme" "$mode" "$ws9" "$active" "$total"
+}
+
+cmd_doctor() {
+  local pass=0 warns=0 fails=0
+  printf "%sOmarchy Super Doctor%s  %s(%s · %s)%s\n" "$C_BLD" "$C_RST" "$C_DIM" "$(hostname)" "$(uname -r)" "$C_RST"
+
+  hdr "Core & Branding"
+  if [[ -f /etc/os-release ]] && grep -q '^ID=omarchy' /etc/os-release; then
+    ok "Base OS" "Omarchy $(omarchy-version 2>/dev/null || echo '?')" ; ((pass+=1))
+  else
+    fail "Base OS" "Not running Omarchy" ; ((fails+=1))
+  fi
+
+  local cur_theme
+  cur_theme=$(omarchy-theme-current 2>/dev/null || echo "unknown")
+  if [[ -d "$HOME/.config/omarchy/themes/omarchy-super" ]]; then
+    ok "Theme package" "installed (active: $cur_theme)" ; ((pass+=1))
+  else
+    fail "Theme package" "missing ~/.config/omarchy/themes/omarchy-super" ; ((fails+=1))
+  fi
+
+  if [[ -f "$HOME/.config/omarchy/branding/about.txt" ]] && \
+     [[ -f "$HOME/.config/omarchy/branding/screensaver.txt" ]] && \
+     ! cmp -s "$HOME/.config/omarchy/branding/about.txt" /usr/share/omarchy/icon.txt && \
+     ! cmp -s "$HOME/.config/omarchy/branding/screensaver.txt" /usr/share/omarchy/logo.txt; then
+    ok "About & Screensaver art" "Omarchy Super branded" ; ((pass+=1))
+  else
+    warn "About & Screensaver art" "still stock Omarchy" ; ((warns+=1))
+  fi
+
+  if grep -q "Omarchy Super" "$HOME/.config/fastfetch/config.jsonc" 2>/dev/null; then
+    ok "Fastfetch OS label" "Omarchy Super" ; ((pass+=1))
+  else
+    warn "Fastfetch OS label" "stock /etc/fastfetch" ; ((warns+=1))
+  fi
+
+  if [[ -f /usr/share/plymouth/themes/omarchy/logo.png.omarchy-stock ]]; then
+    ok "Plymouth boot logo" "Omarchy Super installed" ; ((pass+=1))
+  elif [[ -f "$HOME/.config/omarchy/branding/plymouth-logo.png" ]]; then
+    warn "Plymouth boot logo" "staged — run: omarchy-super-install-plymouth" ; ((warns+=1))
+  else
+    fail "Plymouth boot logo" "missing plymouth-logo.png" ; ((fails+=1))
+  fi
+
+  hdr "Shell, Menu & Hyprland"
+  if omarchy plugin validate "$HOME/.config/omarchy/plugins/patrick.super" >/dev/null 2>&1; then
+    ok "Bar plugin (patrick.super)" "valid" ; ((pass+=1))
+  else
+    fail "Bar plugin (patrick.super)" "validation failed or missing" ; ((fails+=1))
+  fi
+
+  if python3 -c '
+import json, pathlib
+raw = (pathlib.Path.home()/".config/omarchy/extensions/omarchy-menu.jsonc").read_text()
+clean = "\n".join(l for l in raw.splitlines() if not l.lstrip().startswith("//"))
+d = json.loads(clean)
+assert "super" in d
+' 2>/dev/null; then
+    ok "Super menu extension" "valid JSONC" ; ((pass+=1))
+  else
+    fail "Super menu extension" "invalid or missing super hub" ; ((fails+=1))
+  fi
+
+  if grep -q 'workspace = "9"' "$HOME/.config/hypr/hyprland.lua" 2>/dev/null; then
+    ok "Agent WS 9 isolation" "configured in hyprland.lua" ; ((pass+=1))
+  else
+    warn "Agent WS 9 isolation" "missing from hyprland.lua" ; ((warns+=1))
+  fi
+
+  if pgrep -f '[w]orkspace-radial-menu' >/dev/null 2>&1; then
+    ok "Workspace radial daemon" "running" ; ((pass+=1))
+  else
+    warn "Workspace radial daemon" "not running" ; ((warns+=1))
+  fi
+
+  local cur_mode
+  cur_mode=$("$HOME/.local/bin/omarchy-super-mode" status 2>/dev/null || echo "desk")
+  ok "Workstation mode" "$cur_mode" ; ((pass+=1))
+
+  hdr "Super Stack Services (systemd --user)"
+  for svc in "${SUPER_SERVICES[@]}"; do
+    local st
+    st=$(systemctl --user is-active "$svc" 2>/dev/null || true)
+    if [[ "$st" == "active" ]]; then
+      ok "$svc" "active" ; ((pass+=1))
+    elif systemctl --user list-unit-files "$svc" --no-legend 2>/dev/null | grep -q "$svc"; then
+      warn "$svc" "${st:-inactive}" ; ((warns+=1))
+    else
+      warn "$svc" "not installed" ; ((warns+=1))
+    fi
+  done
+
+  if systemctl --user is-active --quiet omarchy-super-remote-watch.service 2>/dev/null; then
+    ok "omarchy-super-remote-watch.service" "active (auto Desk/Remote)" ; ((pass+=1))
+  else
+    warn "omarchy-super-remote-watch.service" "inactive" ; ((warns+=1))
+  fi
+
+  if systemctl --user is-active --quiet omarchy-super-watchdog.timer 2>/dev/null; then
+    ok "omarchy-super-watchdog.timer" "active (5m self-heal)" ; ((pass+=1))
+  else
+    warn "omarchy-super-watchdog.timer" "inactive" ; ((warns+=1))
+  fi
+
+  if systemctl is-active --quiet tailscaled.service 2>/dev/null; then
+    ok "tailscaled.service (system)" "active" ; ((pass+=1))
+  else
+    warn "tailscaled.service (system)" "inactive" ; ((warns+=1))
+  fi
+
+  hdr "Custom Binaries (~/.local/bin)"
+  for bin in "${SUPER_BINARIES[@]}"; do
+    if [[ -x "$HOME/.local/bin/$bin" ]]; then
+      ok "$bin" "ready" ; ((pass+=1))
+    else
+      warn "$bin" "missing" ; ((warns+=1))
+    fi
+  done
+
+  printf "\n%sSummary:%s %s%d ok%s · %s%d warn%s · %s%d fail%s\n" \
+    "$C_BLD" "$C_RST" "$C_GRN" "$pass" "$C_RST" "$C_YLW" "$warns" "$C_RST" "$C_RED" "$fails" "$C_RST"
+  (( fails == 0 ))
+}
+
+cmd_sync() {
+  echo "Syncing live Omarchy Super overlay into $OVERLAY_DIR..."
+  mkdir -p \
+    "$OVERLAY_DIR/branding" \
+    "$OVERLAY_DIR/themes/omarchy-super/backgrounds" \
+    "$OVERLAY_DIR/plugins/patrick.super/i18n" \
+    "$OVERLAY_DIR/extensions" \
+    "$OVERLAY_DIR/fastfetch" \
+    "$OVERLAY_DIR/bin" \
+    "$OVERLAY_DIR/systemd/user" \
+    "$OVERLAY_DIR/hypr"
+
+  cp -a "$HOME/.config/omarchy/branding/." "$OVERLAY_DIR/branding/"
+  cp -a "$HOME/.config/omarchy/themes/omarchy-super/." "$OVERLAY_DIR/themes/omarchy-super/"
+  cp -a "$HOME/.config/omarchy/plugins/patrick.super/." "$OVERLAY_DIR/plugins/patrick.super/"
+  cp -f "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc" "$OVERLAY_DIR/extensions/omarchy-menu.jsonc"
+  cp -f "$HOME/.config/fastfetch/config.jsonc" "$OVERLAY_DIR/fastfetch/config.jsonc"
+
+  for script in omarchy-super-mode omarchy-super-agent-peek omarchy-super-remote-watcher omarchy-super-watchdog omarchy-super-install-plymouth omarchy-diagnostics omarchy-reboot-windows fastdesk-view desk-view; do
+    if [[ -f "$HOME/.local/bin/$script" ]]; then
+      install -m 0755 "$HOME/.local/bin/$script" "$OVERLAY_DIR/bin/$script"
+    fi
+  done
+
+  for unit in omarchy-super-remote-watch.service omarchy-super-watchdog.service omarchy-super-watchdog.timer; do
+    if [[ -f "$HOME/.config/systemd/user/$unit" ]]; then
+      cp -f "$HOME/.config/systemd/user/$unit" "$OVERLAY_DIR/systemd/user/$unit"
+    fi
+  done
+
+  # Copy Hyprland overrides cleanly
+  for hf in hyprland.lua bindings.lua looknfeel.lua autostart.lua; do
+    if [[ -f "$HOME/.config/hypr/$hf" ]]; then
+      cp -f "$HOME/.config/hypr/$hf" "$OVERLAY_DIR/hypr/$hf"
+    fi
+  done
+
+  echo "Sync complete."
+}
+
+cmd_apply() {
+  local do_branding=0 do_theme=0 do_plugin=0 do_menu=0 do_fastfetch=0 do_scripts=0 do_hypr=0
+  if (( $# == 0 )); then
+    do_branding=1; do_theme=1; do_plugin=1; do_menu=1; do_fastfetch=1; do_scripts=1
+  else
+    for arg in "$@"; do
+      case "$arg" in
+        --all)       do_branding=1; do_theme=1; do_plugin=1; do_menu=1; do_fastfetch=1; do_scripts=1; do_hypr=1 ;;
+        --branding)  do_branding=1 ;;
+        --theme)     do_theme=1 ;;
+        --plugin)    do_plugin=1 ;;
+        --menu)      do_menu=1 ;;
+        --fastfetch) do_fastfetch=1 ;;
+        --scripts)   do_scripts=1 ;;
+        --hypr)      do_hypr=1 ;;
+        *) echo "Unknown flag: $arg" >&2; exit 1 ;;
+      esac
+    done
+  fi
+
+  if (( do_branding )); then
+    mkdir -p "$HOME/.config/omarchy/branding"
+    cp -a "$OVERLAY_DIR/branding/." "$HOME/.config/omarchy/branding/"
+    echo "Applied branding."
+  fi
+  if (( do_theme )); then
+    mkdir -p "$HOME/.config/omarchy/themes/omarchy-super"
+    cp -a "$OVERLAY_DIR/themes/omarchy-super/." "$HOME/.config/omarchy/themes/omarchy-super/"
+    omarchy theme set "Omarchy Super" >/dev/null 2>&1 || true
+    echo "Applied omarchy-super theme."
+  fi
+  if (( do_plugin )); then
+    mkdir -p "$HOME/.config/omarchy/plugins/patrick.super"
+    cp -a "$OVERLAY_DIR/plugins/patrick.super/." "$HOME/.config/omarchy/plugins/patrick.super/"
+    omarchy-restart-shell >/dev/null 2>&1 || omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
+    echo "Applied patrick.super bar plugin."
+  fi
+  if (( do_menu )); then
+    mkdir -p "$HOME/.config/omarchy/extensions"
+    cp -f "$OVERLAY_DIR/extensions/omarchy-menu.jsonc" "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+    omarchy menu refresh >/dev/null 2>&1 || true
+    echo "Applied Super menu extension."
+  fi
+  if (( do_fastfetch )); then
+    mkdir -p "$HOME/.config/fastfetch"
+    cp -f "$OVERLAY_DIR/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+    echo "Applied Fastfetch config."
+  fi
+  if (( do_scripts )); then
+    mkdir -p "$HOME/.local/bin" "$HOME/.config/systemd/user"
+    for f in "$OVERLAY_DIR/bin/"*; do
+      [[ -f "$f" ]] && install -m 0755 "$f" "$HOME/.local/bin/$(basename "$f")"
+    done
+    if [[ -d "$OVERLAY_DIR/systemd/user" ]]; then
+      cp -a "$OVERLAY_DIR/systemd/user/." "$HOME/.config/systemd/user/"
+      systemctl --user daemon-reload >/dev/null 2>&1 || true
+      systemctl --user enable --now omarchy-super-remote-watch.service omarchy-super-watchdog.timer >/dev/null 2>&1 || true
+    fi
+    ln -sf "$REPO_DIR/bin/omarchy-super" "$HOME/.local/bin/omarchy-super"
+    echo "Applied scripts and systemd automation."
+  fi
+  if (( do_hypr )); then
+    mkdir -p "$HOME/.config/hypr"
+    for hf in hyprland.lua bindings.lua looknfeel.lua autostart.lua; do
+      [[ -f "$OVERLAY_DIR/hypr/$hf" ]] && cp -f "$OVERLAY_DIR/hypr/$hf" "$HOME/.config/hypr/$hf"
+    done
+    hyprctl reload >/dev/null 2>&1 || true
+    echo "Applied Hyprland Lua overrides."
+  fi
+}
+
+case "${1:-doctor}" in
+  doctor) shift || true; cmd_doctor "$@" ;;
+  status) shift || true; cmd_status "$@" ;;
+  sync)   shift || true; cmd_sync "$@" ;;
+  apply)  shift || true; cmd_apply "$@" ;;
+  -h|--help|help)
+    cat <<'EOF'
+Usage: omarchy-super <command> [options]
+
+Commands:
+  doctor                   Run full Omarchy Super health check
+  status                   Print compact one-line status summary
+  sync                     Snapshot live configs from $HOME into this repo
+  apply [flags...]         Deploy overlay to $HOME:
+                             (no flags)   branding, theme, plugin, menu, fastfetch, scripts
+                             --all        everything above + Hyprland Lua overrides
+                             --branding   ~/.config/omarchy/branding/
+                             --theme      ~/.config/omarchy/themes/omarchy-super/
+                             --plugin     ~/.config/omarchy/plugins/patrick.super/
+                             --menu       ~/.config/omarchy/extensions/omarchy-menu.jsonc
+                             --fastfetch  ~/.config/fastfetch/config.jsonc
+                             --scripts    ~/.local/bin/omarchy-super-* & helpers
+                             --hypr       ~/.config/hypr/{hyprland,bindings,looknfeel,autostart}.lua
+EOF
+    ;;
+  *)
+    echo "Unknown command: $1 (try: omarchy-super help)" >&2
+    exit 1
+    ;;
+esac

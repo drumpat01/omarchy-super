@@ -1,0 +1,82 @@
+#!/bin/bash
+# fastdesk-view [left|right|toggle|status|ensure left|ensure right] : switch which monitor Sunshine streams.
+set -euo pipefail
+
+CONF="$HOME/.config/sunshine/sunshine.conf"
+ACTION="${1:-status}"
+
+current_output() {
+  local val
+  val="$(grep -E '^output_name\s*=' "$CONF" 2>/dev/null | tail -n1 | awk -F= '{gsub(/[[:space:]]/,"",$2); print $2}')"
+  case "$val" in
+    HDMI-A-1|0) echo "right" ;;
+    *) echo "left" ;;
+  esac
+}
+
+ENSURE_ONLY=0
+if [ "$ACTION" = "ensure" ]; then
+  ENSURE_ONLY=1
+  ACTION="${2:-}"
+fi
+
+if [ "$ACTION" = "toggle" ]; then
+  if [ "$(current_output)" = "left" ]; then
+    ACTION="right"
+  else
+    ACTION="left"
+  fi
+fi
+
+case "$ACTION" in
+  status)
+    current_output
+    exit 0
+    ;;
+  left)
+    OUT="DP-1"
+    LABEL="Left (DP-1)"
+    ;;
+  right)
+    OUT="HDMI-A-1"
+    LABEL="Right (HDMI-A-1)"
+    ;;
+  *)
+    echo "Usage: fastdesk-view [left|right|toggle|status|ensure left|ensure right]" >&2
+    exit 1
+    ;;
+esac
+
+if [ "$ENSURE_ONLY" -eq 1 ] && [ "$(current_output)" = "$ACTION" ]; then
+  exit 0
+fi
+
+if grep -qE '^output_name\s*=' "$CONF"; then
+  sed -i "s/^output_name\s*=.*/output_name = ${OUT}/" "$CONF"
+else
+  echo "output_name = ${OUT}" >> "$CONF"
+fi
+
+# Mark switch timestamp so remote Moonlight wrappers (desk-connect) auto-reconnect
+date +%s > /tmp/fastdesk-switch-ts
+
+if [ "$ENSURE_ONLY" -eq 1 ]; then
+  # Called from Sunshine prep-cmd: restart Sunshine in a detached transient unit so prep-cmd exits cleanly.
+  notify-send "FastDesk" "Switching to ${LABEL} — reconnect in Moonlight" 2>/dev/null || true
+  systemd-run --user --no-block --unit="fastdesk-switch-$(date +%s%N)" \
+    /bin/bash -c "sleep 0.3; systemctl --user restart sunshine-desk.service" >/dev/null 2>&1 || \
+    (sleep 0.3; systemctl --user restart sunshine-desk.service) >/dev/null 2>&1 &
+  exit 0
+fi
+
+systemctl --user restart sunshine-desk.service
+# Wait until Sunshine's HTTP pairing/stream port is listening again before returning
+for _ in $(seq 50); do
+  if ss -ltn | grep -q ':47989 '; then
+    break
+  fi
+  sleep 0.1
+done
+sleep 0.3
+notify-send "FastDesk" "Streaming monitor: ${LABEL}" 2>/dev/null || true
+echo "$ACTION"
