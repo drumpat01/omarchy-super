@@ -67,6 +67,10 @@ fi
 echo "==> Applying Omarchy Super overlay..."
 "$INSTALL_DIR/bin/omarchy-super" apply "${APPLY_ARGS[@]}"
 
+if [[ ! -f "$HOME/.config/omarchy-super/machine.conf" ]]; then
+  "$HOME/.local/bin/omarchy-super" role client >/dev/null
+fi
+
 if (( DO_PLYMOUTH )); then
   echo "==> Installing Omarchy Super Plymouth boot logo..."
   "$HOME/.local/bin/omarchy-super-install-plymouth"

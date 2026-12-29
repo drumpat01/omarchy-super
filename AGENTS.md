@@ -15,7 +15,7 @@ This repository is the canonical home for **Omarchy Super**, an upgrade-safe wor
 ## Repository Layout
 
 - `install.sh` — One-command curl-to-bash installer (idempotent clone/pull + `omarchy-super apply`)
-- `bin/omarchy-super` — Main CLI (`doctor`, `status`, `sync`, `apply`)
+- `bin/omarchy-super` — Main CLI (`doctor`, `status`, `update`, `role`, `sync`, `apply`)
 - `overlay/branding/` — Vector icon, wordmark, About/Screensaver art, 800×188 Plymouth logo
 - `overlay/themes/omarchy-super/` — Signature obsidian + electric emerald (`#34e89e`) theme and 3 wallpapers
 - `overlay/plugins/patrick.super/` — Top-bar `★ SUPER` Quickshell pill & native `PopupCard` dashboard

@@ -129,6 +129,12 @@
     "description": "Health check for all Omarchy Super services, tunnels, and configs",
     "action": "xdg-terminal-exec bash -lc '$HOME/.local/bin/omarchy-super doctor; echo; read -n 1 -s -r -p \"Press any key to close...\"'"
   },
+  "super.update": {
+    "icon": "",
+    "label": "Update Omarchy Super",
+    "description": "Pull and apply the latest Omarchy Super overlay from GitHub",
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super update"
+  },
   "super.diagnostics": {
     "icon": "󰙨",
     "label": "Run Diagnostics",
@@ -142,6 +148,15 @@
     "aliases": ["windows", "reboot-to-windows"],
     "when": "[[ -d /sys/firmware/efi ]]",
     "action": "omarchy-reboot-windows"
+  },
+
+  // Native Update menu integration
+  "update.super": {
+    "icon": "",
+    "label": "Omarchy Super",
+    "description": "Pull and apply the latest Omarchy Super overlay",
+    "important": true,
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super update"
   },
 
   // Existing root shortcut

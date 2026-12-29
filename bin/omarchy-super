@@ -3,6 +3,8 @@
 # Usage:
 #   omarchy-super doctor              Health check all Omarchy Super components & services
 #   omarchy-super status              Compact one-line workstation summary
+#   omarchy-super update [flags...]   Pull latest from GitHub and apply overlay
+#   omarchy-super role [source|client] View or set this machine's role
 #   omarchy-super sync                Sync live configs from $HOME into this overlay repo
 #   omarchy-super apply [flags...]    Apply overlay to $HOME (--all, --branding, --theme, --plugin, --menu, --fastfetch, --scripts, --hooks)
 
@@ -11,6 +13,37 @@ set -euo pipefail
 SELF_PATH=$(readlink -f "${BASH_SOURCE[0]}")
 REPO_DIR=$(cd "$(dirname "$SELF_PATH")/.." && pwd)
 OVERLAY_DIR="$REPO_DIR/overlay"
+MACHINE_CONF="$HOME/.config/omarchy-super/machine.conf"
+
+get_machine_role() {
+  local role=""
+  if [[ -f "$MACHINE_CONF" ]]; then
+    role=$(sed -n 's/^role=//p' "$MACHINE_CONF" | head -n 1 | tr -d '[:space:]')
+  fi
+  if [[ "$role" == "source" || "$role" == "client" ]]; then
+    echo "$role"
+  else
+    echo "client"
+  fi
+}
+
+cmd_role() {
+  if (( $# == 0 )); then
+    get_machine_role
+    return 0
+  fi
+  case "$1" in
+    source|client)
+      mkdir -p "$(dirname "$MACHINE_CONF")"
+      printf "role=%s\n" "$1" > "$MACHINE_CONF"
+      echo "Machine role set to: $1 ($MACHINE_CONF)"
+      ;;
+    *)
+      echo "Usage: omarchy-super role [source|client]" >&2
+      exit 1
+      ;;
+  esac
+}
 
 if [[ -t 1 ]]; then
   C_GRN=$'\e[32m' C_RED=$'\e[31m' C_YLW=$'\e[33m' C_CYN=$'\e[36m' C_DIM=$'\e[2m' C_BLD=$'\e[1m' C_RST=$'\e[0m'
@@ -39,7 +72,7 @@ SUPER_SERVICES=(
   keyboard-rainbow.service
 )
 
-SUPER_BINARIES=(
+PORTABLE_BINARIES=(
   omarchy-super-mode
   omarchy-super-agent-peek
   omarchy-super-remote-watcher
@@ -47,31 +80,44 @@ SUPER_BINARIES=(
   omarchy-super-install-plymouth
   omarchy-diagnostics
   omarchy-reboot-windows
-  missioncontrol
-  workspace-radial-menu
   fastdesk-view
   desk-view
+)
+
+DESKTOP_BINARIES=(
+  missioncontrol
+  workspace-radial-menu
   launch-apple-vm
   simbox-control
   deadbolt-ui
 )
 
 cmd_status() {
-  local ver theme mode ws9 active=0 total=${#SUPER_SERVICES[@]}
+  local ver theme mode ws9 role active=0 installed=0
   ver=$(omarchy-version 2>/dev/null || echo "unknown")
   theme=$(omarchy-theme-current 2>/dev/null || echo "unknown")
   mode=$("$HOME/.local/bin/omarchy-super-mode" status 2>/dev/null || echo "desk")
   ws9=$(hyprctl workspaces -j 2>/dev/null | jq -r '[.[] | select(.id == 9) | .windows] | add // 0' 2>/dev/null || echo "0")
+  role=$(get_machine_role)
   for svc in "${SUPER_SERVICES[@]}"; do
-    systemctl --user is-active --quiet "$svc" 2>/dev/null && ((active+=1)) || true
+    if systemctl --user list-unit-files "$svc" --no-legend 2>/dev/null | grep -q "$svc"; then
+      ((installed+=1))
+      systemctl --user is-active --quiet "$svc" 2>/dev/null && ((active+=1)) || true
+    fi
   done
-  printf "Omarchy Super %s | theme: %s | mode: %s | WS9 windows: %s | stack: %d/%d active\n" \
-    "$ver" "$theme" "$mode" "$ws9" "$active" "$total"
+  if (( installed > 0 )); then
+    printf "Omarchy Super %s | theme: %s | mode: %s | WS9 windows: %s | stack: %d/%d active\n" \
+      "$ver" "$theme" "$mode" "$ws9" "$active" "$installed"
+  else
+    printf "Omarchy Super %s | role: %s | theme: %s | mode: %s | WS9 windows: %s\n" \
+      "$ver" "$role" "$theme" "$mode" "$ws9"
+  fi
 }
 
 cmd_doctor() {
-  local pass=0 warns=0 fails=0
-  printf "%sOmarchy Super Doctor%s  %s(%s · %s)%s\n" "$C_BLD" "$C_RST" "$C_DIM" "$(hostname)" "$(uname -r)" "$C_RST"
+  local pass=0 warns=0 fails=0 role
+  role=$(get_machine_role)
+  printf "%sOmarchy Super Doctor%s  %s(%s · %s · role: %s)%s\n" "$C_BLD" "$C_RST" "$C_DIM" "$(hostname)" "$(uname -r)" "$role" "$C_RST"
 
   hdr "Core & Branding"
   if [[ -f /etc/os-release ]] && grep -q '^ID=omarchy' /etc/os-release; then
@@ -132,13 +178,13 @@ assert "super" in d
 
   if grep -q 'workspace = "9"' "$HOME/.config/hypr/hyprland.lua" 2>/dev/null; then
     ok "Agent WS 9 isolation" "configured in hyprland.lua" ; ((pass+=1))
-  else
+  elif [[ "$role" == "source" ]]; then
     warn "Agent WS 9 isolation" "missing from hyprland.lua" ; ((warns+=1))
   fi
 
   if pgrep -f '[w]orkspace-radial-menu' >/dev/null 2>&1; then
     ok "Workspace radial daemon" "running" ; ((pass+=1))
-  else
+  elif [[ "$role" == "source" ]] || [[ -x "$HOME/.local/bin/workspace-radial-menu" ]]; then
     warn "Workspace radial daemon" "not running" ; ((warns+=1))
   fi
 
@@ -153,6 +199,7 @@ assert "super" in d
   ok "Workstation mode" "$cur_mode" ; ((pass+=1))
 
   hdr "Super Stack Services (systemd --user)"
+  local skipped_svcs=0
   for svc in "${SUPER_SERVICES[@]}"; do
     local st
     st=$(systemctl --user is-active "$svc" 2>/dev/null || true)
@@ -160,10 +207,16 @@ assert "super" in d
       ok "$svc" "active" ; ((pass+=1))
     elif systemctl --user list-unit-files "$svc" --no-legend 2>/dev/null | grep -q "$svc"; then
       warn "$svc" "${st:-inactive}" ; ((warns+=1))
-    else
+    elif [[ "$role" == "source" ]]; then
       warn "$svc" "not installed" ; ((warns+=1))
+    else
+      ((skipped_svcs+=1))
     fi
   done
+  if (( skipped_svcs > 0 )); then
+    printf "  %s·%s %-34s %s%d desktop-only units not installed (client role)%s\n" \
+      "$C_DIM" "$C_RST" "Optional desktop stack" "$C_DIM" "$skipped_svcs" "$C_RST"
+  fi
 
   if systemctl --user is-active --quiet omarchy-super-remote-watch.service 2>/dev/null; then
     ok "omarchy-super-remote-watch.service" "active (auto Desk/Remote)" ; ((pass+=1))
@@ -184,13 +237,27 @@ assert "super" in d
   fi
 
   hdr "Custom Binaries (~/.local/bin)"
-  for bin in "${SUPER_BINARIES[@]}"; do
+  for bin in "${PORTABLE_BINARIES[@]}"; do
     if [[ -x "$HOME/.local/bin/$bin" ]]; then
       ok "$bin" "ready" ; ((pass+=1))
     else
       warn "$bin" "missing" ; ((warns+=1))
     fi
   done
+  local skipped_bins=0
+  for bin in "${DESKTOP_BINARIES[@]}"; do
+    if [[ -x "$HOME/.local/bin/$bin" ]]; then
+      ok "$bin" "ready" ; ((pass+=1))
+    elif [[ "$role" == "source" ]]; then
+      warn "$bin" "missing" ; ((warns+=1))
+    else
+      ((skipped_bins+=1))
+    fi
+  done
+  if (( skipped_bins > 0 )); then
+    printf "  %s·%s %-34s %s%d desktop-only apps not installed (client role)%s\n" \
+      "$C_DIM" "$C_RST" "Optional desktop binaries" "$C_DIM" "$skipped_bins" "$C_RST"
+  fi
 
   printf "\n%sSummary:%s %s%d ok%s · %s%d warn%s · %s%d fail%s\n" \
     "$C_BLD" "$C_RST" "$C_GRN" "$pass" "$C_RST" "$C_YLW" "$warns" "$C_RST" "$C_RED" "$fails" "$C_RST"
@@ -326,9 +393,44 @@ cmd_apply() {
   fi
 }
 
+cmd_update() {
+  if [[ ! -d "$REPO_DIR/.git" ]]; then
+    echo "Error: $REPO_DIR is not a git repository." >&2
+    exit 1
+  fi
+
+  local role
+  role=$(get_machine_role)
+  echo "Updating Omarchy Super (role: $role) in $REPO_DIR..."
+
+  if [[ -n "$(git -C "$REPO_DIR" status --porcelain 2>/dev/null)" ]]; then
+    echo "Working tree has local changes in $REPO_DIR — skipping git pull."
+    echo "Commit/stash your changes or run: omarchy-super apply"
+    exit 1
+  fi
+
+  local before after
+  before=$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo "unknown")
+  git -C "$REPO_DIR" pull --ff-only
+  after=$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo "unknown")
+
+  if [[ "$before" != "$after" ]]; then
+    echo "Updated $before -> $after"
+  else
+    echo "Already up to date ($after). Re-applying overlay..."
+  fi
+
+  # Re-invoke the freshly pulled script so new apply flags/logic take effect immediately.
+  "$REPO_DIR/bin/omarchy-super" apply "$@"
+  echo ""
+  "$REPO_DIR/bin/omarchy-super" status || true
+}
+
 case "${1:-doctor}" in
   doctor) shift || true; cmd_doctor "$@" ;;
   status) shift || true; cmd_status "$@" ;;
+  update) shift || true; cmd_update "$@" ;;
+  role)   shift || true; cmd_role "$@" ;;
   sync)   shift || true; cmd_sync "$@" ;;
   apply)  shift || true; cmd_apply "$@" ;;
   -h|--help|help)
@@ -338,6 +440,8 @@ Usage: omarchy-super <command> [options]
 Commands:
   doctor                   Run full Omarchy Super health check
   status                   Print compact one-line status summary
+  update [apply-flags...]  Pull latest from GitHub and apply overlay
+  role [source|client]     View or set this machine's role (default: client)
   sync                     Snapshot live configs from $HOME into this repo
   apply [flags...]         Deploy overlay to $HOME:
                              (no flags)   branding, theme, plugin, menu, fastfetch, scripts, hooks

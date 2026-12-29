@@ -34,8 +34,10 @@ This clones the repo into `~/Projects/omarchy-super` and applies all portable co
 ```bash
 omarchy-super status                  # Compact workstation summary
 omarchy-super doctor                  # Full health check across services, configs & binaries
+omarchy-super update                  # Pull latest from GitHub and re-apply portable overlay
+omarchy-super role [source|client]    # Set machine role (source = authoring desktop, client = laptop)
 omarchy-super sync                    # Snapshot live $HOME configs back into this repo
-omarchy-super apply                   # Deploy branding, theme, plugin, menu, fastfetch & scripts
+omarchy-super apply                   # Deploy branding, theme, plugin, menu, fastfetch, scripts & hooks
 omarchy-super apply --all             # Deploy everything including Hyprland Lua overrides
 omarchy-super-install-plymouth        # Install 800x188 Plymouth boot logo (requires sudo)
 ```
