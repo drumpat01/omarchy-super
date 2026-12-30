@@ -3,7 +3,7 @@
   "logo": {
     "type": "file",
     "source": "~/.config/omarchy/branding/about.txt",
-    "color": { "1": "green" },
+    "color": { "1": "yellow" },
     "padding": {
       "top": 2,
       "right": 6,
@@ -23,18 +23,18 @@
     {
       "type": "host",
       "key": " PC",
-      "keyColor": "green"
+      "keyColor": "red"
     },
     {
       "type": "command",
       "key": "│ ├",
-      "keyColor": "green",
+      "keyColor": "red",
       "text": "omarchy-branding-about-cpu name"
     },
     {
       "type": "command",
       "key": " ",
-      "format": "{#1;32}│ │   {#}{result}",
+      "format": "{#1;31}│ │   {#}{result}",
       "text": "omarchy-branding-about-cpu details"
     },
     {
@@ -42,22 +42,22 @@
       "key": "│ ├",
       "detectionMethod": "pci",
       "format": "{name}",
-      "keyColor": "green"
+      "keyColor": "red"
     },
     {
       "type": "display",
       "key": "│ ├󱄄",
-      "keyColor": "green"
+      "keyColor": "red"
     },
     {
       "type": "disk",
       "key": "│ ├󰋊",
-      "keyColor": "green"
+      "keyColor": "red"
     },
     {
       "type": "memory",
       "key": "└ └",
-      "keyColor": "green"
+      "keyColor": "red"
     },
     {
       "type": "custom",
@@ -71,7 +71,7 @@
     {
       "type": "command",
       "key": " OS",
-      "keyColor": "green",
+      "keyColor": "yellow",
       "text": "version=$(omarchy-version) && echo \"Omarchy Super $version\""
     },
     {
@@ -140,19 +140,19 @@
     {
       "type": "command",
       "key": "󱦟 OS Age",
-      "keyColor": "magenta",
+      "keyColor": "yellow",
       "text": "days=$(( ($(date +%s) - $(stat -c %W /var/log)) / 86400 )); omarchy-i18n --count \"$days\" about.days \"$days\""
     },
     {
       "type": "command",
       "key": "󱫐 Uptime",
-      "keyColor": "magenta",
+      "keyColor": "yellow",
       "text": "up=$(cut -d. -f1 /proc/uptime); d=$((up / 86400)); h=$((up % 86400 / 3600)); m=$((up % 3600 / 60)); if [ \"$d\" -gt 0 ]; then omarchy-i18n agents.durationDaysHours \"$d\" \"$h\"; elif [ \"$h\" -gt 0 ]; then omarchy-i18n battery.durationHoursMinutes \"$h\" \"$m\"; else omarchy-i18n battery.durationMinutes \"$m\"; fi"
     },
     {
       "type": "command",
       "key": " Update",
-      "keyColor": "magenta",
+      "keyColor": "yellow",
       "text": "updated=$(omarchy-version-pkgs); echo \"$updated\""
     },
     {

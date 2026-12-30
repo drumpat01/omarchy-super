@@ -337,6 +337,7 @@ cmd_apply() {
   fi
   if (( do_theme )); then
     mkdir -p "$HOME/.config/omarchy/themes/omarchy-super"
+    rm -rf "$HOME/.config/omarchy/themes/omarchy-super/backgrounds"
     cp -a "$OVERLAY_DIR/themes/omarchy-super/." "$HOME/.config/omarchy/themes/omarchy-super/"
     omarchy theme set "Omarchy Super" >/dev/null 2>&1 || true
     omarchy theme bg intro enable >/dev/null 2>&1 || true

@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Omarchy-4.6%2B-34e89e?style=flat-square&labelColor=0d1117" alt="Omarchy 4.6+">
-  <img src="https://img.shields.io/badge/Core%20Forks-0-34e89e?style=flat-square&labelColor=0d1117" alt="Zero Core Forks">
-  <img src="https://img.shields.io/badge/License-MIT-34e89e?style=flat-square&labelColor=0d1117" alt="MIT License">
+  <img src="https://img.shields.io/badge/Omarchy-4.6%2B-3b82f6?style=flat-square&labelColor=081023" alt="Omarchy 4.6+">
+  <img src="https://img.shields.io/badge/Core%20Forks-0-e63946?style=flat-square&labelColor=081023" alt="Zero Core Forks">
+  <img src="https://img.shields.io/badge/License-MIT-facc15?style=flat-square&labelColor=081023" alt="MIT License">
 </p>
 
 ---
@@ -28,7 +28,7 @@ Installs into `~/Projects/omarchy-super` and applies the portable overlay withou
 
 ## What’s Included
 
-- **Theme & Branding:** Obsidian + electric emerald (`#34e89e`) theme, 3 wallpapers, custom vector art, Plymouth logo, and Fastfetch `OS: Omarchy Super`.
+- **Theme & Branding:** Midnight-navy (`#081023`), royal cobalt (`#3b82f6`), crimson (`#e63946`), and gold (`#facc15`) Superman-inspired palette, animated sign-in wallpaper, 3 matching wallpapers, custom vector branding, Plymouth logo, and Fastfetch `OS: Omarchy Super`.
 - **`★ SUPER` Top-Bar HUD (`patrick.super`):** Live mode/agent indicator with a native PopupCard dashboard.
 - **Super Menu + Update Integration:** Unified **Super** submenu plus **Update → Omarchy Super** right inside Omarchy’s native Update menu.
 - **Auto Desk ↔ Remote Mode:** Watches Sunshine, noVNC, and Gliff sessions and switches Hyprland keywords without reloads or stream stutter.
@@ -64,9 +64,9 @@ omarchy-super apply [--all]           # Apply portable overlay (or + Hyprland)
 
 ## Wallpapers
 
-| Super Flight *(Animated Intro)* | Horizon | Obsidian Flow | Obsidian Curve |
-| :---: | :---: | :---: | :---: |
-| ![](overlay/themes/omarchy-super/backgrounds/0-super-flight.jpg) | ![](overlay/themes/omarchy-super/backgrounds/1-super-horizon.jpg) | ![](overlay/themes/omarchy-super/backgrounds/2-super-obsidian-flow.jpg) | ![](overlay/themes/omarchy-super/backgrounds/3-super-obsidian-curve.jpg) |
+| Super Flight *(Animated Intro)* | Super Launch | Supersonic |
+| :---: | :---: | :---: |
+| ![](overlay/themes/omarchy-super/backgrounds/0-super-flight.jpg) | ![](overlay/themes/omarchy-super/backgrounds/1-super-launch.jpg) | ![](overlay/themes/omarchy-super/backgrounds/2-super-supersonic.jpg) |
 
 ## License
 

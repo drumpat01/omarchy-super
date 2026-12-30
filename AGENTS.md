@@ -17,7 +17,7 @@ This repository is the canonical home for **Omarchy Super**, an upgrade-safe wor
 - `install.sh` — One-command curl-to-bash installer (idempotent clone/pull + `omarchy-super apply`)
 - `bin/omarchy-super` — Main CLI (`doctor`, `status`, `update`, `role`, `sync`, `apply`)
 - `overlay/branding/` — Vector icon, wordmark, About/Screensaver art, 800×188 Plymouth logo
-- `overlay/themes/omarchy-super/` — Signature obsidian + electric emerald (`#34e89e`) theme and 3 wallpapers
+- `overlay/themes/omarchy-super/` — Signature midnight-navy (`#081023`), cobalt (`#3b82f6`), crimson (`#e63946`), and gold (`#facc15`) theme, animated sign-in intro, and 3 Superman wallpapers
 - `overlay/plugins/patrick.super/` — Top-bar `★ SUPER` Quickshell pill & native `PopupCard` dashboard
 - `overlay/extensions/omarchy-menu.jsonc` — Unified **Super** submenu for Omarchy's launcher
 - `overlay/fastfetch/config.jsonc` — Fastfetch config displaying `OS: Omarchy Super`
