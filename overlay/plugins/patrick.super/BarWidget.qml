@@ -93,7 +93,7 @@ BarWidget {
     active: root.remoteMode || root.agentWindows > 0
     labelVisible: false
     hasVisualContent: true
-    fixedWidth: superLabel.implicitWidth + scaledHorizontalMargin * 2
+    fixedWidth: superRow.implicitWidth + scaledHorizontalMargin * 2
     text: {
       if (root.agentWindows > 0) {
         var countText = Commons.I18n.formatNumber(root.agentWindows)
@@ -106,19 +106,39 @@ BarWidget {
       return (root.remoteMode ? strings.t("tooltip.remote") : strings.t("tooltip.desk")).arg(countText)
     }
 
-    Text {
-      id: superLabel
+    Row {
+      id: superRow
       anchors.centerIn: parent
-      textFormat: Text.PlainText
-      text: button.text
-      color: "#e63946"
-      font.family: button.fontFamily
-      font.pixelSize: button.fontSize
-      font.bold: true
-      renderType: Text.NativeRendering
+      spacing: 6
       scale: button.pressScale
-      horizontalAlignment: Text.AlignHCenter
-      verticalAlignment: Text.AlignVCenter
+
+      Image {
+        id: shieldIcon
+        anchors.verticalCenter: parent.verticalCenter
+        source: Qt.resolvedUrl("shield.svg")
+        width: 22
+        height: 18
+        sourceSize.width: 44
+        sourceSize.height: 36
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        antialiasing: true
+      }
+
+      Text {
+        id: superLabel
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: button.text
+        color: "#ff3344"
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize + 3
+        font.bold: true
+        font.letterSpacing: 0.6
+        renderType: Text.NativeRendering
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+      }
     }
 
     onPressed: function(mouseButton) {

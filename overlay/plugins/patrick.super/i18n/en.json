@@ -1,8 +1,8 @@
 {
-  "label.desk": " SUPER",
-  "label.remote": "󰢹 SUPER",
-  "label.desk.agents": " SUPER · %1",
-  "label.remote.agents": "󰢹 SUPER · %1",
+  "label.desk": "SUPER",
+  "label.remote": "SUPER",
+  "label.desk.agents": "SUPER · %1",
+  "label.remote.agents": "SUPER · %1",
   "tooltip.desk": "Omarchy Super (Desk) · WS 9: %1\nLeft: Super Card · Right: Mission Control · Middle: Peek WS 9",
   "tooltip.remote": "Omarchy Super (Remote) · WS 9: %1\nLeft: Super Card · Right: Mission Control · Middle: Peek WS 9",
   "card.title": "OMARCHY SUPER",
