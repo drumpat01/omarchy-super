@@ -115,11 +115,11 @@ BarWidget {
       Image {
         id: shieldIcon
         anchors.verticalCenter: parent.verticalCenter
-        source: Qt.resolvedUrl("shield.svg")
-        width: 22
+        source: Qt.resolvedUrl("shield.png")
+        width: 24
         height: 18
-        sourceSize.width: 44
-        sourceSize.height: 36
+        sourceSize.width: 96
+        sourceSize.height: 72
         fillMode: Image.PreserveAspectFit
         smooth: true
         antialiasing: true
