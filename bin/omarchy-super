@@ -270,6 +270,7 @@ cmd_sync() {
     "$OVERLAY_DIR/branding" \
     "$OVERLAY_DIR/themes/omarchy-super/backgrounds" \
     "$OVERLAY_DIR/plugins/patrick.super/i18n" \
+    "$OVERLAY_DIR/plugins/patrick.super-menu" \
     "$OVERLAY_DIR/extensions" \
     "$OVERLAY_DIR/fastfetch" \
     "$OVERLAY_DIR/bin" \
@@ -280,6 +281,9 @@ cmd_sync() {
   cp -a "$HOME/.config/omarchy/branding/." "$OVERLAY_DIR/branding/"
   cp -a "$HOME/.config/omarchy/themes/omarchy-super/." "$OVERLAY_DIR/themes/omarchy-super/"
   cp -a "$HOME/.config/omarchy/plugins/patrick.super/." "$OVERLAY_DIR/plugins/patrick.super/"
+  if [[ -d "$HOME/.config/omarchy/plugins/patrick.super-menu" ]]; then
+    cp -a "$HOME/.config/omarchy/plugins/patrick.super-menu/." "$OVERLAY_DIR/plugins/patrick.super-menu/"
+  fi
   cp -f "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc" "$OVERLAY_DIR/extensions/omarchy-menu.jsonc"
   cp -f "$HOME/.config/fastfetch/config.jsonc" "$OVERLAY_DIR/fastfetch/config.jsonc"
 
@@ -349,13 +353,37 @@ cmd_apply() {
   if (( do_plugin )); then
     mkdir -p "$HOME/.config/omarchy/plugins/patrick.super"
     cp -a "$OVERLAY_DIR/plugins/patrick.super/." "$HOME/.config/omarchy/plugins/patrick.super/"
+    if [[ -d "$OVERLAY_DIR/plugins/patrick.super-menu" ]]; then
+      mkdir -p "$HOME/.config/omarchy/plugins/patrick.super-menu"
+      cp -a "$OVERLAY_DIR/plugins/patrick.super-menu/." "$HOME/.config/omarchy/plugins/patrick.super-menu/"
+    fi
     omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+    # Swap smaller omarchy.menu bar icon for 18px patrick.super-menu (keeps omarchy.menu panel/hotkey intact)
+    if [[ -f "$HOME/.config/omarchy/shell.json" ]] && ! grep -q '"patrick.super-menu"' "$HOME/.config/omarchy/shell.json" 2>/dev/null; then
+      python3 -c '
+import json, pathlib
+p = pathlib.Path.home() / ".config/omarchy/shell.json"
+d = json.loads(p.read_text())
+left = d.get("bar", {}).get("layout", {}).get("left")
+if isinstance(left, list):
+    replaced = False
+    for item in left:
+        if isinstance(item, dict) and item.get("id") == "omarchy.menu":
+            item["id"] = "patrick.super-menu"
+            replaced = True
+            break
+    if not replaced:
+        left.insert(0, {"id": "patrick.super-menu"})
+    p.write_text(json.dumps(d, indent=2) + "\n")
+' 2>/dev/null || true
+    fi
     if ! grep -q '"patrick.super"' "$HOME/.config/omarchy/shell.json" 2>/dev/null; then
-      omarchy plugin enable patrick.super --section left --after omarchy.menu >/dev/null 2>&1 \
+      omarchy plugin enable patrick.super --section left --after patrick.super-menu >/dev/null 2>&1 \
+        || omarchy plugin enable patrick.super --section left --after omarchy.menu >/dev/null 2>&1 \
         || omarchy plugin enable patrick.super --section left >/dev/null 2>&1 || true
     fi
     omarchy-restart-shell >/dev/null 2>&1 || omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
-    echo "Applied patrick.super bar plugin."
+    echo "Applied patrick.super bar plugins."
   fi
   if (( do_menu )); then
     mkdir -p "$HOME/.config/omarchy/extensions"

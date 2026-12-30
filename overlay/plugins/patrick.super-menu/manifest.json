@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "patrick.super-menu",
+  "name": "Omarchy Super Launcher Button",
+  "version": "1.0.0",
+  "author": "patrick",
+  "description": "Sized Omarchy menu button matching the Omarchy Super S-shield bar height",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omarchy Menu (Super)",
+    "description": "Omarchy root menu launcher sized to match the S-shield bar icon",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
