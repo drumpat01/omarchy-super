@@ -406,8 +406,8 @@ cmd_apply() {
     cp -a "$OVERLAY_DIR/themes/omarchy-super/." "$HOME/.config/omarchy/themes/omarchy-super/"
     omarchy theme set "Omarchy Super" >/dev/null 2>&1 || true
     omarchy theme bg intro enable >/dev/null 2>&1 || true
-    if [[ -f "$HOME/.local/state/omarchy/current/theme/backgrounds/0-super-flight.jpg" ]]; then
-      omarchy theme bg set "$HOME/.local/state/omarchy/current/theme/backgrounds/0-super-flight.jpg" >/dev/null 2>&1 || true
+    if [[ -f "$HOME/.local/state/omarchy/current/theme/backgrounds/0-super-flight.png" ]]; then
+      omarchy theme bg set "$HOME/.local/state/omarchy/current/theme/backgrounds/0-super-flight.png" >/dev/null 2>&1 || true
     fi
     echo "Applied omarchy-super theme."
   fi

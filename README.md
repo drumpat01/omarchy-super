@@ -65,9 +65,9 @@ omarchy-super apply [--all]           # Apply portable overlay (or + Hyprland)
 
 ## Wallpapers
 
-| Super Flight *(Animated Intro)* | Super Launch | Supersonic |
+| Super Flight *(Default)* · [Animated intro](overlay/themes/omarchy-super/backgrounds/intros/0-super-flight.mp4) | Super Launch | Supersonic |
 | :---: | :---: | :---: |
-| ![](overlay/themes/omarchy-super/backgrounds/0-super-flight.jpg) | ![](overlay/themes/omarchy-super/backgrounds/1-super-launch.jpg) | ![](overlay/themes/omarchy-super/backgrounds/2-super-supersonic.jpg) |
+| ![](overlay/themes/omarchy-super/backgrounds/0-super-flight.png) | ![](overlay/themes/omarchy-super/backgrounds/1-super-launch.jpg) | ![](overlay/themes/omarchy-super/backgrounds/2-super-supersonic.jpg) |
 
 ## License
 
