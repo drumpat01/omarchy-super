@@ -93,7 +93,7 @@ BarWidget {
     active: root.remoteMode || root.agentWindows > 0
     labelVisible: false
     hasVisualContent: true
-    horizontalMargin: 5
+    horizontalMargin: 9
     fixedWidth: superRow.implicitWidth + scaledHorizontalMargin * 2
     text: {
       if (root.agentWindows > 0) {
