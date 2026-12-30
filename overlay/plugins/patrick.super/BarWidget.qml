@@ -91,6 +91,9 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     active: root.remoteMode || root.agentWindows > 0
+    labelVisible: false
+    hasVisualContent: true
+    fixedWidth: superLabel.implicitWidth + scaledHorizontalMargin * 2
     text: {
       if (root.agentWindows > 0) {
         var countText = Commons.I18n.formatNumber(root.agentWindows)
@@ -102,6 +105,22 @@ BarWidget {
       var countText = Commons.I18n.formatNumber(root.agentWindows)
       return (root.remoteMode ? strings.t("tooltip.remote") : strings.t("tooltip.desk")).arg(countText)
     }
+
+    Text {
+      id: superLabel
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      text: button.text
+      color: "#e63946"
+      font.family: button.fontFamily
+      font.pixelSize: button.fontSize
+      font.bold: true
+      renderType: Text.NativeRendering
+      scale: button.pressScale
+      horizontalAlignment: Text.AlignHCenter
+      verticalAlignment: Text.AlignVCenter
+    }
+
     onPressed: function(mouseButton) {
       if (!root.bar) return
       if (mouseButton === Qt.RightButton) {
