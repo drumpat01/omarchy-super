@@ -5,6 +5,7 @@
 #   omarchy-super status              Compact one-line workstation summary
 #   omarchy-super update [flags...]   Pull latest from GitHub and apply overlay
 #   omarchy-super role [source|client] View or set this machine's role
+#   omarchy-super host [name|--clear]  View, set, or clear the client's remote desktop hostname
 #   omarchy-super sync                Sync live configs from $HOME into this overlay repo
 #   omarchy-super apply [flags...]    Apply overlay to $HOME (--all, --branding, --theme, --plugin, --menu, --fastfetch, --scripts, --hooks)
 
@@ -27,6 +28,21 @@ get_machine_role() {
   fi
 }
 
+get_remote_host() {
+  if [[ -f "$MACHINE_CONF" ]]; then
+    sed -n 's/^remote_host=//p' "$MACHINE_CONF" | head -n 1 | tr -cd 'A-Za-z0-9._-' | cut -c1-64
+  fi
+}
+
+write_machine_conf() {
+  local role="$1" rhost="$2"
+  mkdir -p "$(dirname "$MACHINE_CONF")"
+  {
+    printf "role=%s\n" "$role"
+    [[ -n "$rhost" ]] && printf "remote_host=%s\n" "$rhost"
+  } > "$MACHINE_CONF"
+}
+
 cmd_role() {
   if (( $# == 0 )); then
     get_machine_role
@@ -34,8 +50,9 @@ cmd_role() {
   fi
   case "$1" in
     source|client)
-      mkdir -p "$(dirname "$MACHINE_CONF")"
-      printf "role=%s\n" "$1" > "$MACHINE_CONF"
+      local rhost
+      rhost=$(get_remote_host)
+      write_machine_conf "$1" "$rhost"
       echo "Machine role set to: $1 ($MACHINE_CONF)"
       ;;
     *)
@@ -43,6 +60,28 @@ cmd_role() {
       exit 1
       ;;
   esac
+}
+
+cmd_host() {
+  if (( $# == 0 )); then
+    get_remote_host
+    return 0
+  fi
+  local role
+  role=$(get_machine_role)
+  if [[ "$1" == "--clear" ]]; then
+    write_machine_conf "$role" ""
+    echo "Cleared remote host ($MACHINE_CONF)"
+    return 0
+  fi
+  local clean
+  clean=$(printf '%s' "$1" | tr -cd 'A-Za-z0-9._-' | cut -c1-64)
+  if [[ -z "$clean" || "$clean" != "$1" ]]; then
+    echo "Invalid hostname: use letters, digits, dots, underscores, or hyphens (max 64 chars)." >&2
+    exit 1
+  fi
+  write_machine_conf "$role" "$clean"
+  echo "Remote host set to: $clean ($MACHINE_CONF)"
 }
 
 if [[ -t 1 ]]; then
@@ -129,7 +168,11 @@ cmd_doctor() {
   local cur_theme
   cur_theme=$(omarchy-theme-current 2>/dev/null || echo "unknown")
   if [[ -d "$HOME/.config/omarchy/themes/omarchy-super" ]]; then
-    ok "Theme package" "installed (active: $cur_theme)" ; ((pass+=1))
+    if [[ -f "$HOME/.config/omarchy/themes/omarchy-super/preview.png" ]]; then
+      ok "Theme package" "installed (active: $cur_theme · preview ok)" ; ((pass+=1))
+    else
+      warn "Theme package" "installed (active: $cur_theme · missing preview.png)" ; ((warns+=1))
+    fi
   else
     fail "Theme package" "missing ~/.config/omarchy/themes/omarchy-super" ; ((fails+=1))
   fi
@@ -162,6 +205,12 @@ cmd_doctor() {
     ok "Bar plugin (patrick.super)" "valid" ; ((pass+=1))
   else
     fail "Bar plugin (patrick.super)" "validation failed or missing" ; ((fails+=1))
+  fi
+
+  if omarchy plugin validate "$HOME/.config/omarchy/plugins/patrick.super-menu" >/dev/null 2>&1; then
+    ok "Bar plugin (patrick.super-menu)" "valid" ; ((pass+=1))
+  else
+    fail "Bar plugin (patrick.super-menu)" "validation failed or missing" ; ((fails+=1))
   fi
 
   if python3 -c '
@@ -234,6 +283,18 @@ assert "super" in d
     ok "tailscaled.service (system)" "active" ; ((pass+=1))
   else
     warn "tailscaled.service (system)" "inactive" ; ((warns+=1))
+  fi
+
+  if [[ "$role" == "client" ]]; then
+    local rhost
+    rhost=$(get_remote_host)
+    if [[ -n "$rhost" ]] && command -v tailscale >/dev/null 2>&1; then
+      if [[ $(tailscale status --json 2>/dev/null | jq -r --arg h "$rhost" '[.Peer[]? | select(((.HostName // "") | ascii_downcase) == ($h | ascii_downcase) or (((.DNSName // "") | split(".")[0] | ascii_downcase) == ($h | ascii_downcase))) | .Online] | any' 2>/dev/null) == "true" ]]; then
+        ok "Remote host ($rhost)" "online via Tailscale" ; ((pass+=1))
+      else
+        warn "Remote host ($rhost)" "offline or not found on Tailscale" ; ((warns+=1))
+      fi
+    fi
   fi
 
   hdr "Custom Binaries (~/.local/bin)"
@@ -464,6 +525,7 @@ case "${1:-doctor}" in
   status) shift || true; cmd_status "$@" ;;
   update) shift || true; cmd_update "$@" ;;
   role)   shift || true; cmd_role "$@" ;;
+  host)   shift || true; cmd_host "$@" ;;
   sync)   shift || true; cmd_sync "$@" ;;
   apply)  shift || true; cmd_apply "$@" ;;
   -h|--help|help)
@@ -475,6 +537,7 @@ Commands:
   status                   Print compact one-line status summary
   update [apply-flags...]  Pull latest from GitHub and apply overlay
   role [source|client]     View or set this machine's role (default: client)
+  host [name|--clear]      View, set, or clear the client's remote desktop hostname
   sync                     Snapshot live configs from $HOME into this repo
   apply [flags...]         Deploy overlay to $HOME:
                              (no flags)   branding, theme, plugin, menu, fastfetch, scripts, hooks
