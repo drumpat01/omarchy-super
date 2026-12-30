@@ -16,6 +16,7 @@ BarWidget {
     bar: root.bar
     labelVisible: false
     hasVisualContent: true
+    horizontalMargin: 5
     fixedWidth: Math.max(Style.bar.iconSlot, omarchyGlyph.implicitWidth + scaledHorizontalMargin * 2)
     text: "\ue900"
     tooltipText: "Omarchy Menu (Right-click: Terminal)"
@@ -26,7 +27,7 @@ BarWidget {
       textFormat: Text.PlainText
       text: "\ue900"
       font.family: "omarchy"
-      font.pixelSize: 18
+      font.pixelSize: 15
       color: button.foreground
       renderType: Text.NativeRendering
       scale: button.pressScale

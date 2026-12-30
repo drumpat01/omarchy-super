@@ -93,6 +93,7 @@ BarWidget {
     active: root.remoteMode || root.agentWindows > 0
     labelVisible: false
     hasVisualContent: true
+    horizontalMargin: 5
     fixedWidth: superRow.implicitWidth + scaledHorizontalMargin * 2
     text: {
       if (root.agentWindows > 0) {
@@ -109,15 +110,15 @@ BarWidget {
     Row {
       id: superRow
       anchors.centerIn: parent
-      spacing: 6
+      spacing: 5
       scale: button.pressScale
 
       Image {
         id: shieldIcon
         anchors.verticalCenter: parent.verticalCenter
         source: Qt.resolvedUrl("shield.png")
-        width: 24
-        height: 18
+        width: 20
+        height: 15
         sourceSize.width: 96
         sourceSize.height: 72
         fillMode: Image.PreserveAspectFit
@@ -128,13 +129,14 @@ BarWidget {
       Text {
         id: superLabel
         anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: 0.5
         textFormat: Text.PlainText
         text: button.text
         color: "#ff3344"
         font.family: button.fontFamily
-        font.pixelSize: button.fontSize + 3
+        font.pixelSize: button.fontSize + 1.5
         font.bold: true
-        font.letterSpacing: 0.6
+        font.letterSpacing: 0.5
         renderType: Text.NativeRendering
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
