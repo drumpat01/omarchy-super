@@ -43,6 +43,8 @@ omarchy-super doctor                  # Health check (machine-aware)
 omarchy-super update                  # Pull latest from GitHub and apply
 omarchy-super role [source|client]    # Set machine role (default: client)
 omarchy-super host [name|--clear]     # Set client's remote desktop hostname (optional)
+omarchy-super modules                 # List optional modules and install status
+omarchy-super install <module>        # Install & configure an optional module
 omarchy-super sync                    # Snapshot live configs into this repo
 omarchy-super apply [--all]           # Apply portable overlay (or + Hyprland)
 ```

@@ -6,6 +6,8 @@
 #   omarchy-super update [flags...]   Pull latest from GitHub and apply overlay
 #   omarchy-super role [source|client] View or set this machine's role
 #   omarchy-super host [name|--clear]  View, set, or clear the client's remote desktop hostname
+#   omarchy-super modules             List optional Omarchy Super modules and their status
+#   omarchy-super install <module>    Install & configure an optional Omarchy Super module
 #   omarchy-super sync                Sync live configs from $HOME into this overlay repo
 #   omarchy-super apply [flags...]    Apply overlay to $HOME (--all, --branding, --theme, --plugin, --menu, --fastfetch, --scripts, --hooks)
 
@@ -117,6 +119,7 @@ PORTABLE_BINARIES=(
   omarchy-super-remote-watcher
   omarchy-super-watchdog
   omarchy-super-install-plymouth
+  omarchy-super-swap-monitors
   omarchy-diagnostics
   omarchy-reboot-windows
   fastdesk-view
@@ -348,7 +351,7 @@ cmd_sync() {
   cp -f "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc" "$OVERLAY_DIR/extensions/omarchy-menu.jsonc"
   cp -f "$HOME/.config/fastfetch/config.jsonc" "$OVERLAY_DIR/fastfetch/config.jsonc"
 
-  for script in omarchy-super-mode omarchy-super-agent-peek omarchy-super-remote-watcher omarchy-super-watchdog omarchy-super-install-plymouth omarchy-diagnostics omarchy-reboot-windows fastdesk-view desk-view; do
+  for script in omarchy-super-mode omarchy-super-agent-peek omarchy-super-remote-watcher omarchy-super-watchdog omarchy-super-install-plymouth omarchy-super-swap-monitors omarchy-diagnostics omarchy-reboot-windows fastdesk-view desk-view; do
     if [[ -f "$HOME/.local/bin/$script" ]]; then
       install -m 0755 "$HOME/.local/bin/$script" "$OVERLAY_DIR/bin/$script"
     fi
@@ -525,14 +528,248 @@ cmd_update() {
   "$REPO_DIR/bin/omarchy-super" status || true
 }
 
+module_installed() {
+  case "$1" in
+    moonlight-client)
+      (command -v moonlight-qt >/dev/null 2>&1 || command -v moonlight >/dev/null 2>&1) \
+        && [[ -x "$HOME/.local/bin/desk-connect" ]]
+      ;;
+    workspace-radial)
+      [[ -x "$HOME/.local/bin/workspace-radial-menu" ]]
+      ;;
+    plymouth)
+      [[ -f /usr/share/plymouth/themes/omarchy/logo.png.omarchy-stock ]]
+      ;;
+    agent-ws9)
+      grep -q 'workspace = "9"' "$HOME/.config/hypr/hyprland.lua" 2>/dev/null \
+        && [[ -x "$HOME/.local/bin/omarchy-super-agent-peek" ]]
+      ;;
+    tailscale)
+      command -v tailscale >/dev/null 2>&1 && systemctl is-active --quiet tailscaled.service 2>/dev/null
+      ;;
+    super-automation)
+      systemctl --user is-active --quiet omarchy-super-remote-watch.service 2>/dev/null \
+        && systemctl --user is-active --quiet omarchy-super-watchdog.timer 2>/dev/null
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+cmd_modules() {
+  printf "%sOmarchy Super Modules%s  %s(%s · role: %s)%s\n\n" \
+    "$C_BLD" "$C_RST" "$C_DIM" "$(hostname)" "$(get_machine_role)" "$C_RST"
+
+  local rows=(
+    "moonlight-client|Moonlight streaming client + desk-connect launcher & hotkeys"
+    "workspace-radial|Workspace Radial Menu (Shift + Mouse Back overlay)"
+    "plymouth|Omarchy Super Plymouth boot splash logo (requires sudo)"
+    "agent-ws9|Agent Workspace 9 browser isolation & Super+Shift+9 peek"
+    "tailscale|Tailscale mesh VPN daemon & remote host link (requires sudo)"
+    "super-automation|Auto Desk/Remote mode watcher & 5-minute self-healing watchdog"
+  )
+
+  local row id desc
+  for row in "${rows[@]}"; do
+    id="${row%%|*}"
+    desc="${row#*|}"
+    if module_installed "$id"; then
+      printf "  %s✓%s %-18s %s[installed]%s  %s\n" "$C_GRN" "$C_RST" "$id" "$C_GRN" "$C_RST" "$desc"
+    else
+      printf "  %s○%s %-18s %s[available]%s  %s\n" "$C_DIM" "$C_RST" "$id" "$C_DIM" "$C_RST" "$desc"
+    fi
+  done
+
+  printf "\nInstall any module with: %somarchy-super install <module>%s\n" "$C_CYN" "$C_RST"
+}
+
+cmd_install() {
+  local mod="${1:-}"
+  if [[ -z "$mod" || "$mod" == "-h" || "$mod" == "--help" || "$mod" == "list" ]]; then
+    cmd_modules
+    return 0
+  fi
+
+  case "$mod" in
+    moonlight-client)
+      hdr "Installing module: moonlight-client"
+      if ! command -v moonlight-qt >/dev/null 2>&1 && ! command -v moonlight >/dev/null 2>&1; then
+        echo "Installing moonlight-qt via pacman..."
+        sudo pacman -S --needed moonlight-qt
+      else
+        ok "moonlight-qt" "already installed"
+      fi
+
+      mkdir -p "$HOME/.local/bin"
+      install -m 0755 "$OVERLAY_DIR/modules/desk-connect" "$HOME/.local/bin/desk-connect"
+      ok "desk-connect" "installed to ~/.local/bin/desk-connect"
+
+      local cur_host
+      cur_host=$(get_remote_host)
+      if [[ -z "$cur_host" && -t 0 ]]; then
+        printf "\nEnter your remote desktop Tailscale hostname (leave blank to skip): "
+        read -r new_host
+        if [[ -n "$new_host" ]]; then
+          cmd_host "$new_host"
+        fi
+      elif [[ -n "$cur_host" ]]; then
+        ok "Remote host" "$cur_host"
+      fi
+
+      if [[ -f "$HOME/.config/hypr/bindings.lua" ]] && ! grep -q "omarchy-super-moonlight" "$HOME/.config/hypr/bindings.lua" 2>/dev/null; then
+        cat >> "$HOME/.config/hypr/bindings.lua" <<'EOF'
+
+-- >>> omarchy-super-moonlight >>>
+o.bind("SUPER + ALT + R", "Connect to Remote Desktop (Moonlight)", "$HOME/.local/bin/desk-connect")
+o.bind("SUPER + ALT + SHIFT + R", "Open Moonlight Host Picker", "$HOME/.local/bin/desk-connect --picker")
+-- <<< omarchy-super-moonlight <<<
+EOF
+        ok "Hyprland bindings" "added Super+Alt+R & Super+Alt+Shift+R"
+        hyprctl reload >/dev/null 2>&1 || true
+      fi
+
+      omarchy menu refresh >/dev/null 2>&1 || true
+      echo ""
+      echo "Done! Launch Moonlight with Super+Alt+R or from the SUPER bar menu."
+      ;;
+
+    workspace-radial)
+      hdr "Installing module: workspace-radial"
+      local wr_dir="$HOME/Projects/workspace-radial"
+      mkdir -p "$HOME/Projects"
+      if [[ -d "$wr_dir/.git" ]]; then
+        echo "Updating existing checkout in $wr_dir..."
+        git -C "$wr_dir" pull --ff-only || echo "Warning: could not fast-forward $wr_dir; using local checkout."
+      elif [[ ! -e "$wr_dir" ]]; then
+        echo "Cloning workspace-radial into $wr_dir..."
+        git clone https://github.com/drumpat01/workspace-radial.git "$wr_dir"
+      fi
+
+      if [[ ! -x "$wr_dir/install.sh" ]]; then
+        echo "Error: missing $wr_dir/install.sh" >&2
+        exit 1
+      fi
+      "$wr_dir/install.sh"
+      omarchy menu refresh >/dev/null 2>&1 || true
+      ;;
+
+    plymouth)
+      hdr "Installing module: plymouth"
+      if [[ ! -f "$HOME/.config/omarchy/branding/plymouth-logo.png" ]]; then
+        cmd_apply --branding
+      fi
+      if [[ ! -x "$HOME/.local/bin/omarchy-super-install-plymouth" ]]; then
+        cmd_apply --scripts
+      fi
+      "$HOME/.local/bin/omarchy-super-install-plymouth"
+      omarchy menu refresh >/dev/null 2>&1 || true
+      ;;
+
+    agent-ws9)
+      hdr "Installing module: agent-ws9"
+      if [[ ! -x "$HOME/.local/bin/omarchy-super-agent-peek" ]]; then
+        cmd_apply --scripts
+      fi
+
+      mkdir -p "$HOME/.config/hypr"
+      local hlua="$HOME/.config/hypr/hyprland.lua"
+      if [[ ! -f "$hlua" ]]; then
+        echo "Error: $hlua not found. Run omarchy-super apply --hypr on a desktop or create hyprland.lua first." >&2
+        exit 1
+      fi
+
+      if grep -q 'workspace = "9"' "$hlua" 2>/dev/null; then
+        ok "Agent WS 9 isolation" "already configured in hyprland.lua"
+      else
+        python3 - "$OVERLAY_DIR/hypr/hyprland.lua" "$hlua" <<'PY'
+import pathlib, re, sys
+src = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+dst_path = pathlib.Path(sys.argv[2])
+m = re.search(r"-- >>> agent-computer >>>.*?-- <<< agent-computer <<<", src, flags=re.S)
+if not m:
+    raise SystemExit("Could not find agent-computer block in overlay/hypr/hyprland.lua")
+dst = dst_path.read_text(encoding="utf-8")
+dst_path.write_text(dst.rstrip() + "\n\n" + m.group(0) + "\n", encoding="utf-8")
+PY
+        ok "Agent WS 9 isolation" "added to ~/.config/hypr/hyprland.lua"
+      fi
+
+      if [[ -f "$HOME/.config/hypr/bindings.lua" ]] && ! grep -q "omarchy-super-agent-peek" "$HOME/.config/hypr/bindings.lua" 2>/dev/null; then
+        cat >> "$HOME/.config/hypr/bindings.lua" <<'EOF'
+
+-- >>> omarchy-super-agent-ws9 >>>
+o.bind("SUPER + SHIFT + 9", "Peek Agent Workspace (WS 9)", "$HOME/.local/bin/omarchy-super-agent-peek")
+-- <<< omarchy-super-agent-ws9 <<<
+EOF
+        ok "Hyprland binding" "added Super+Shift+9 (Peek Agent Workspace)"
+      fi
+
+      hyprctl reload >/dev/null 2>&1 || true
+      omarchy menu refresh >/dev/null 2>&1 || true
+      echo ""
+      echo "Done! Agent browsers will route to persistent WS 9 (Super+Shift+9 to peek)."
+      ;;
+
+    tailscale)
+      hdr "Installing module: tailscale"
+      if ! command -v tailscale >/dev/null 2>&1; then
+        echo "Installing tailscale via pacman..."
+        sudo pacman -S --needed tailscale
+      else
+        ok "tailscale" "already installed"
+      fi
+
+      if ! systemctl is-active --quiet tailscaled.service 2>/dev/null; then
+        echo "Enabling and starting tailscaled.service..."
+        sudo systemctl enable --now tailscaled.service
+      else
+        ok "tailscaled.service" "already active"
+      fi
+
+      if ! tailscale status >/dev/null 2>&1; then
+        echo "Tailscale is not logged in yet — launching sudo tailscale up..."
+        sudo tailscale up
+      else
+        ok "Tailscale status" "connected"
+      fi
+
+      if [[ "$(get_machine_role)" == "client" && -z "$(get_remote_host)" && -t 0 ]]; then
+        printf "\nEnter your remote desktop Tailscale hostname to monitor (leave blank to skip): "
+        read -r new_host
+        if [[ -n "$new_host" ]]; then
+          cmd_host "$new_host"
+        fi
+      fi
+      omarchy menu refresh >/dev/null 2>&1 || true
+      ;;
+
+    super-automation)
+      hdr "Installing module: super-automation"
+      cmd_apply --scripts
+      omarchy menu refresh >/dev/null 2>&1 || true
+      ok "Auto Mode Watch & Watchdog" "enabled and running"
+      ;;
+
+    *)
+      echo "Unknown module: $mod" >&2
+      echo "" >&2
+      cmd_modules >&2
+      exit 1
+      ;;
+  esac
+}
+
 case "${1:-doctor}" in
-  doctor) shift || true; cmd_doctor "$@" ;;
-  status) shift || true; cmd_status "$@" ;;
-  update) shift || true; cmd_update "$@" ;;
-  role)   shift || true; cmd_role "$@" ;;
-  host)   shift || true; cmd_host "$@" ;;
-  sync)   shift || true; cmd_sync "$@" ;;
-  apply)  shift || true; cmd_apply "$@" ;;
+  doctor)  shift || true; cmd_doctor "$@" ;;
+  status)  shift || true; cmd_status "$@" ;;
+  update)  shift || true; cmd_update "$@" ;;
+  role)    shift || true; cmd_role "$@" ;;
+  host)    shift || true; cmd_host "$@" ;;
+  modules) shift || true; cmd_modules "$@" ;;
+  install) shift || true; cmd_install "$@" ;;
+  sync)    shift || true; cmd_sync "$@" ;;
+  apply)   shift || true; cmd_apply "$@" ;;
   -h|--help|help)
     cat <<'EOF'
 Usage: omarchy-super <command> [options]
@@ -543,6 +780,8 @@ Commands:
   update [apply-flags...]  Pull latest from GitHub and apply overlay
   role [source|client]     View or set this machine's role (default: client)
   host [name|--clear]      View, set, or clear the client's remote desktop hostname
+  modules                  List optional Omarchy Super modules and install status
+  install <module>         Install & configure an optional module (moonlight-client, workspace-radial, plymouth, agent-ws9, tailscale, super-automation)
   sync                     Snapshot live configs from $HOME into this repo
   apply [flags...]         Deploy overlay to $HOME:
                              (no flags)   branding, theme, plugin, menu, fastfetch, scripts, hooks

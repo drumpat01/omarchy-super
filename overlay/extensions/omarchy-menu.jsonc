@@ -4,6 +4,8 @@
   // IDs are object keys. The parent is inferred from the dotted id, so
   // "super.remote" appears under "super", and "super" appears on the
   // root menu. Reuse an existing id to override/extend it.
+  // Every optional capability uses a `when` guard so machines only see
+  // actions they can actually run; empty submenus hide automatically.
 
   // Omarchy Super command hub
   "super": {
@@ -18,12 +20,14 @@
     "icon": "󰕮",
     "label": "Mission Control",
     "description": "System metrics, agents, projects, and services",
+    "when": "[[ -x \"$HOME/.local/bin/missioncontrol\" ]] || command -v missioncontrol >/dev/null 2>&1",
     "action": "uwsm-app -- $HOME/.local/bin/missioncontrol"
   },
   "super.agent-workspace": {
     "icon": "󰚩",
     "label": "Peek Agent Workspace (WS 9)",
     "description": "Toggle between your current workspace and Agent WS 9",
+    "when": "[[ -x \"$HOME/.local/bin/omarchy-super-agent-peek\" ]] && grep -q 'workspace = \"9\"' \"$HOME/.config/hypr/hyprland.lua\" 2>/dev/null",
     "action": "$HOME/.local/bin/omarchy-super-agent-peek"
   },
   "super.mode": {
@@ -35,6 +39,7 @@
     "icon": "󰍹",
     "label": "Desk Mode",
     "description": "Full transparency, animations, and keyboard RGB",
+    "when": "[[ -x \"$HOME/.local/bin/omarchy-super-mode\" ]]",
     "checked": "[[ $($HOME/.local/bin/omarchy-super-mode status) == \"desk\" ]]",
     "action": "$HOME/.local/bin/omarchy-super-mode desk"
   },
@@ -42,57 +47,80 @@
     "icon": "󰢹",
     "label": "Remote Mode",
     "description": "Opaque windows, animations off, RGB dimmed for streaming",
+    "when": "[[ -x \"$HOME/.local/bin/omarchy-super-mode\" ]]",
     "checked": "[[ $($HOME/.local/bin/omarchy-super-mode status) == \"remote\" ]]",
     "action": "$HOME/.local/bin/omarchy-super-mode remote"
   },
   "super.mode.toggle": {
     "icon": "󰯍",
     "label": "Toggle Desk / Remote Mode",
+    "when": "[[ -x \"$HOME/.local/bin/omarchy-super-mode\" ]]",
     "action": "$HOME/.local/bin/omarchy-super-mode toggle"
   },
   "super.remote": {
     "icon": "󰢹",
     "label": "Remote Desktop",
-    "description": "FastDesk (Sunshine), VNC, and monitor controls"
+    "description": "Moonlight client, FastDesk (Sunshine), VNC, and monitor controls"
+  },
+  "super.remote.connect-desktop": {
+    "icon": "󰢹",
+    "label": "Connect to Remote Desktop",
+    "description": "Launch fullscreen Moonlight into your configured remote host",
+    "when": "[[ -x \"$HOME/.local/bin/desk-connect\" ]]",
+    "action": "$HOME/.local/bin/desk-connect"
+  },
+  "super.remote.moonlight-picker": {
+    "icon": "󰍹",
+    "label": "Open Moonlight",
+    "description": "Open the Moonlight host & app picker",
+    "when": "(command -v moonlight-qt >/dev/null 2>&1 || command -v moonlight >/dev/null 2>&1) && ! systemctl --user list-unit-files sunshine-desk.service --no-legend 2>/dev/null | grep -q sunshine-desk.service",
+    "action": "bash -lc 'command -v moonlight-qt >/dev/null 2>&1 && exec moonlight-qt || exec moonlight'"
   },
   "super.remote.fastdesk-left": {
     "icon": "󰍹",
     "label": "FastDesk: Left Monitor (DP-1)",
+    "when": "[[ -x \"$HOME/.local/bin/fastdesk-view\" ]] && systemctl --user list-unit-files sunshine-desk.service --no-legend 2>/dev/null | grep -q sunshine-desk.service",
     "checked": "[[ $($HOME/.local/bin/fastdesk-view status) == \"left\" ]]",
     "action": "$HOME/.local/bin/fastdesk-view left"
   },
   "super.remote.fastdesk-right": {
     "icon": "󰍹",
     "label": "FastDesk: Right Monitor (HDMI-A-1)",
+    "when": "[[ -x \"$HOME/.local/bin/fastdesk-view\" ]] && systemctl --user list-unit-files sunshine-desk.service --no-legend 2>/dev/null | grep -q sunshine-desk.service",
     "checked": "[[ $($HOME/.local/bin/fastdesk-view status) == \"right\" ]]",
     "action": "$HOME/.local/bin/fastdesk-view right"
   },
   "super.remote.fastdesk-toggle": {
     "icon": "󰯍",
     "label": "FastDesk: Toggle Monitor",
+    "when": "[[ -x \"$HOME/.local/bin/fastdesk-view\" ]] && systemctl --user list-unit-files sunshine-desk.service --no-legend 2>/dev/null | grep -q sunshine-desk.service",
     "action": "$HOME/.local/bin/fastdesk-view toggle"
   },
   "super.remote.swap-monitors": {
     "icon": "󰓡",
     "label": "Swap Monitors Live",
-    "description": "Swap DP-1 and HDMI-A-1 without reconnecting",
-    "action": "hyprctl dispatch swapactiveworkspaces DP-1 HDMI-A-1"
+    "description": "Swap active workspaces between connected monitors without reconnecting",
+    "when": "(( $(hyprctl monitors -j 2>/dev/null | jq 'length' 2>/dev/null || echo 0) >= 2 ))",
+    "action": "$HOME/.local/bin/omarchy-super-swap-monitors"
   },
   "super.remote.vnc-left": {
     "icon": "󰍹",
     "label": "VNC Desk: Left Monitor",
+    "when": "[[ -x \"$HOME/.local/bin/desk-view\" ]] && systemctl --user list-unit-files novnc-desk.service --no-legend 2>/dev/null | grep -q novnc-desk.service",
     "checked": "[[ $(cat ~/.config/desk-view/last 2>/dev/null) == \"left\" ]]",
     "action": "$HOME/.local/bin/desk-view left"
   },
   "super.remote.vnc-right": {
     "icon": "󰍹",
     "label": "VNC Desk: Right Monitor",
+    "when": "[[ -x \"$HOME/.local/bin/desk-view\" ]] && systemctl --user list-unit-files novnc-desk.service --no-legend 2>/dev/null | grep -q novnc-desk.service",
     "checked": "[[ $(cat ~/.config/desk-view/last 2>/dev/null) == \"right\" ]]",
     "action": "$HOME/.local/bin/desk-view right"
   },
   "super.remote.vnc-both": {
     "icon": "󰍺",
     "label": "VNC Desk: Both Monitors",
+    "when": "[[ -x \"$HOME/.local/bin/desk-view\" ]] && systemctl --user list-unit-files novnc-desk.service --no-legend 2>/dev/null | grep -q novnc-desk.service",
     "checked": "[[ $(cat ~/.config/desk-view/last 2>/dev/null) == \"both\" ]]",
     "action": "$HOME/.local/bin/desk-view both"
   },
@@ -100,6 +128,7 @@
     "icon": "󰖟",
     "label": "Homeworld",
     "description": "Home relay status, Cloudflare routes, and app proxy",
+    "when": "command -v homeworld-gui >/dev/null 2>&1 || [[ -x \"$HOME/.local/bin/homeworld-gui\" ]]",
     "action": "uwsm-app -- homeworld-gui"
   },
   "super.macos": {
@@ -110,19 +139,80 @@
   "super.macos.launch": {
     "icon": "󰐊",
     "label": "Launch macOS VM",
+    "when": "[[ -x \"$HOME/.local/bin/launch-apple-vm\" ]]",
     "action": "uwsm-app -- $HOME/.local/bin/launch-apple-vm"
   },
   "super.macos.control": {
     "icon": "",
     "label": "Simbox Control",
+    "when": "[[ -x \"$HOME/.local/bin/simbox-control\" ]]",
     "action": "uwsm-app -- $HOME/.local/bin/simbox-control"
   },
   "super.deadbolt": {
     "icon": "",
     "label": "Deadbolt",
     "description": "P2P password vault",
+    "when": "[[ -x \"$HOME/.local/bin/deadbolt-ui\" ]] || command -v deadbolt-ui >/dev/null 2>&1",
     "action": "uwsm-app -- $HOME/.local/bin/deadbolt-ui"
   },
+
+  // Modular feature installer submenu (checked = installed; click to install/configure)
+  "super.features": {
+    "icon": "󰏖",
+    "label": "Features",
+    "title": "Omarchy Super Features",
+    "description": "Install and configure optional Omarchy Super modules",
+    "aliases": ["modules", "setup", "install"]
+  },
+  "super.features.moonlight-client": {
+    "icon": "󰢹",
+    "label": "Moonlight Client",
+    "description": "Install moonlight-qt, desk-connect launcher, and Super+Alt+R bindings",
+    "checked": "(command -v moonlight-qt >/dev/null 2>&1 || command -v moonlight >/dev/null 2>&1) && [[ -x \"$HOME/.local/bin/desk-connect\" ]]",
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super install moonlight-client"
+  },
+  "super.features.workspace-radial": {
+    "icon": "󰕮",
+    "label": "Workspace Radial",
+    "description": "Install Shift + Mouse Back radial workspace switcher",
+    "checked": "[[ -x \"$HOME/.local/bin/workspace-radial-menu\" ]]",
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super install workspace-radial"
+  },
+  "super.features.plymouth": {
+    "icon": "󰟀",
+    "label": "Plymouth Boot Splash",
+    "description": "Install the Omarchy Super boot splash logo (requires sudo)",
+    "checked": "[[ -f /usr/share/plymouth/themes/omarchy/logo.png.omarchy-stock ]]",
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super install plymouth"
+  },
+  "super.features.agent-ws9": {
+    "icon": "󰚩",
+    "label": "Agent Workspace 9",
+    "description": "Configure persistent WS 9 browser isolation and Super+Shift+9 peek",
+    "checked": "grep -q 'workspace = \"9\"' \"$HOME/.config/hypr/hyprland.lua\" 2>/dev/null && [[ -x \"$HOME/.local/bin/omarchy-super-agent-peek\" ]]",
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super install agent-ws9"
+  },
+  "super.features.tailscale": {
+    "icon": "󰖟",
+    "label": "Tailscale Mesh VPN",
+    "description": "Install, enable, and link Tailscale + remote desktop host",
+    "checked": "command -v tailscale >/dev/null 2>&1 && systemctl is-active --quiet tailscaled.service 2>/dev/null",
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super install tailscale"
+  },
+  "super.features.super-automation": {
+    "icon": "󰓅",
+    "label": "Auto Mode & Watchdog",
+    "description": "Enable auto Desk/Remote mode watcher and 5-minute watchdog timer",
+    "checked": "systemctl --user is-active --quiet omarchy-super-remote-watch.service 2>/dev/null && systemctl --user is-active --quiet omarchy-super-watchdog.timer 2>/dev/null",
+    "action": "omarchy-launch-floating-terminal-with-presentation $HOME/.local/bin/omarchy-super install super-automation"
+  },
+  "super.features.list": {
+    "icon": "󰉋",
+    "label": "View All Modules",
+    "description": "Show installed and available Omarchy Super modules in terminal",
+    "action": "xdg-terminal-exec bash -lc '$HOME/.local/bin/omarchy-super modules; echo; read -n 1 -s -r -p \"Press any key to close...\"'"
+  },
+
   "super.doctor": {
     "icon": "󰓅",
     "label": "Super Doctor",
@@ -139,6 +229,7 @@
     "icon": "󰙨",
     "label": "Run Diagnostics",
     "description": "USB/keyboard health, boot history, and kernel errors",
+    "when": "[[ -x \"$HOME/.local/bin/omarchy-diagnostics\" ]]",
     "action": "xdg-terminal-exec $HOME/.local/bin/omarchy-diagnostics"
   },
   "super.reboot-to-windows": {
@@ -146,7 +237,7 @@
     "label": "Reboot to Windows",
     "description": "Restart once into Windows Boot Manager",
     "aliases": ["windows", "reboot-to-windows"],
-    "when": "[[ -d /sys/firmware/efi ]]",
+    "when": "[[ -d /sys/firmware/efi ]] && [[ -x \"$HOME/.local/bin/omarchy-reboot-windows\" ]]",
     "action": "omarchy-reboot-windows"
   },
 

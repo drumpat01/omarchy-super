@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Launch fullscreen Moonlight into the configured Omarchy Super remote host
+# with automatic reconnect if Sunshine restarts (e.g., on display switch).
+# Usage: desk-connect [--picker] [host] [app]
+
+set -euo pipefail
+
+MACHINE_CONF="$HOME/.config/omarchy-super/machine.conf"
+PICKER=0
+
+if [[ "${1:-}" == "--picker" ]]; then
+  PICKER=1
+  shift
+fi
+
+MOONLIGHT_BIN=$(command -v moonlight-qt 2>/dev/null || command -v moonlight 2>/dev/null || true)
+if [[ -z "$MOONLIGHT_BIN" ]]; then
+  echo "Moonlight is not installed. Run: omarchy-super install moonlight-client" >&2
+  exit 1
+fi
+
+if (( PICKER )); then
+  exec "$MOONLIGHT_BIN"
+fi
+
+HOST="${1:-}"
+if [[ -z "$HOST" && -f "$MACHINE_CONF" ]]; then
+  HOST=$(sed -n 's/^remote_host=//p' "$MACHINE_CONF" | head -n 1 | tr -cd 'A-Za-z0-9._-' | cut -c1-64)
+fi
+
+if [[ -z "$HOST" ]]; then
+  echo "No remote host configured. Set one with: omarchy-super host <hostname>" >&2
+  exec "$MOONLIGHT_BIN"
+fi
+
+APP="${2:-Desktop}"
+
+while true; do
+  set +e
+  "$MOONLIGHT_BIN" stream "$HOST" "$APP"
+  rc=$?
+  set -e
+
+  # Clean exit (e.g. Ctrl+Alt+Shift+Q) -> stop reconnecting
+  if (( rc == 0 )); then
+    break
+  fi
+
+  # Brief pause before attempting auto-reconnect (e.g. Sunshine output switch)
+  sleep 2
+done
