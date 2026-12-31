@@ -90,6 +90,15 @@ BarWidget {
     popupOpen = false
   }
 
+  function openMenu(route) {
+    root.popupOpen = false
+    if (!root.bar) return
+    var payload = JSON.stringify({ menu: route })
+    if (!root.bar.shell || typeof root.bar.shell.summon !== "function" || !root.bar.shell.summon("omarchy.menu", payload)) {
+      root.bar.run("omarchy-shell shell summon omarchy.menu '" + payload + "'")
+    }
+  }
+
   function refreshStatus() {
     if (!statusProcess.running) statusProcess.running = true
   }
@@ -514,14 +523,7 @@ BarWidget {
         PopupMenuRow {
           text: strings.t("action.features")
           submenu: true
-          onTriggered: {
-            root.popupOpen = false
-            if (root.bar && root.bar.shell && typeof root.bar.shell.toggle === "function") {
-              root.bar.shell.toggle("omarchy.menu", JSON.stringify({ menu: "super.features" }))
-            } else if (root.bar) {
-              root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"super.features\"}'")
-            }
-          }
+          onTriggered: root.openMenu("super.features")
         }
 
         PopupMenuRow {
@@ -535,14 +537,7 @@ BarWidget {
         PopupMenuRow {
           text: strings.t("action.fullMenu")
           submenu: true
-          onTriggered: {
-            root.popupOpen = false
-            if (root.bar && root.bar.shell && typeof root.bar.shell.toggle === "function") {
-              root.bar.shell.toggle("omarchy.menu", JSON.stringify({ menu: "super" }))
-            } else if (root.bar) {
-              root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"super\"}'")
-            }
-          }
+          onTriggered: root.openMenu("super")
         }
       }
     }
