@@ -64,10 +64,17 @@
   },
   "super.remote.connect-desktop": {
     "icon": "󰢹",
-    "label": "Connect to Remote Desktop",
-    "description": "Launch fullscreen Moonlight into your configured remote host",
+    "label": "Connect to Remote Desktop (Auto)",
+    "description": "Auto-adapt bitrate to link quality and launch Moonlight",
     "when": "[[ -x \"$HOME/.local/bin/desk-connect\" ]]",
     "action": "$HOME/.local/bin/desk-connect"
+  },
+  "super.remote.connect-low": {
+    "icon": "󰢹",
+    "label": "Connect to Remote Desktop (Low Bandwidth)",
+    "description": "Force 1080p 30fps · 4 Mbps HEVC for slow Wi-Fi or DERP relay",
+    "when": "[[ -x \"$HOME/.local/bin/desk-connect\" ]]",
+    "action": "$HOME/.local/bin/desk-connect --low"
   },
   "super.remote.moonlight-picker": {
     "icon": "󰍹",

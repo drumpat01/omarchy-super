@@ -470,6 +470,10 @@ if isinstance(left, list):
     for f in "$OVERLAY_DIR/bin/"*; do
       [[ -f "$f" ]] && install -m 0755 "$f" "$HOME/.local/bin/$(basename "$f")"
     done
+    # Upgrade optional desk-connect automatically on machines that already have it installed
+    if [[ -f "$HOME/.local/bin/desk-connect" && -f "$OVERLAY_DIR/modules/desk-connect" ]]; then
+      install -m 0755 "$OVERLAY_DIR/modules/desk-connect" "$HOME/.local/bin/desk-connect"
+    fi
     if [[ -d "$OVERLAY_DIR/systemd/user" ]]; then
       cp -a "$OVERLAY_DIR/systemd/user/." "$HOME/.config/systemd/user/"
       systemctl --user daemon-reload >/dev/null 2>&1 || true
