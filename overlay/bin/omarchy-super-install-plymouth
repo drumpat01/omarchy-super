@@ -1,36 +1,58 @@
 #!/usr/bin/env bash
-# Install or restore the Omarchy Super Plymouth boot splash logo.
+# Install or restore the Omarchy Super boot splash, login wordmark, and shutdown shield.
 # Usage: omarchy-super-install-plymouth [--restore]
 
 set -euo pipefail
 
 PLYMOUTH_DIR="/usr/share/plymouth/themes/omarchy"
-TARGET="$PLYMOUTH_DIR/logo.png"
-BACKUP="$PLYMOUTH_DIR/logo.png.omarchy-stock"
-SOURCE="$HOME/.config/omarchy/branding/plymouth-logo.png"
+SPLASH_UI_DIR="/usr/share/omarchy/default/splash/ui"
+LOGIN_DIR="/var/lib/omarchy/login"
+BRANDING_DIR="$HOME/.config/omarchy/branding"
+
+PLYMOUTH_LOGO="$PLYMOUTH_DIR/logo.png"
+PLYMOUTH_LOGO_BAK="$PLYMOUTH_DIR/logo.png.omarchy-stock"
+PLYMOUTH_SHUTDOWN="$PLYMOUTH_DIR/shutdown.png"
+PLYMOUTH_SHUTDOWN_BAK="$PLYMOUTH_DIR/shutdown.png.omarchy-stock"
+LOGIN_SHUTDOWN="$LOGIN_DIR/shutdown.png"
+SPLASH_LOGO_QML="$SPLASH_UI_DIR/Logo.qml"
+SPLASH_LOGO_QML_BAK="$SPLASH_UI_DIR/Logo.qml.omarchy-stock"
+
+SRC_PLYMOUTH_LOGO="$BRANDING_DIR/plymouth-logo.png"
+SRC_SHUTDOWN_SHIELD="$BRANDING_DIR/shutdown-shield.png"
+SRC_SPLASH_LOGO_QML="$BRANDING_DIR/splash-logo.qml"
 
 if [[ "${1:-}" == "--restore" ]]; then
-  if [[ ! -f "$BACKUP" ]]; then
-    echo "No stock backup found at $BACKUP" >&2
-    exit 1
-  fi
-  echo "Restoring stock Omarchy Plymouth logo..."
-  sudo cp -f "$BACKUP" "$TARGET"
+  echo "Restoring stock Omarchy boot & shutdown splash assets..."
+  [[ -f "$PLYMOUTH_LOGO_BAK" ]] && sudo cp -f "$PLYMOUTH_LOGO_BAK" "$PLYMOUTH_LOGO"
+  [[ -f "$PLYMOUTH_SHUTDOWN_BAK" ]] && sudo cp -f "$PLYMOUTH_SHUTDOWN_BAK" "$PLYMOUTH_SHUTDOWN"
+  [[ -f "$SPLASH_LOGO_QML_BAK" ]] && sudo cp -f "$SPLASH_LOGO_QML_BAK" "$SPLASH_LOGO_QML"
+  /usr/share/omarchy/bin/omarchy-theme-set-splash || true
 else
-  if [[ ! -f "$SOURCE" ]]; then
-    echo "Missing Omarchy Super Plymouth logo at $SOURCE" >&2
-    exit 1
+  if [[ -f "$SRC_PLYMOUTH_LOGO" ]]; then
+    [[ -f "$PLYMOUTH_LOGO_BAK" ]] || sudo cp -p "$PLYMOUTH_LOGO" "$PLYMOUTH_LOGO_BAK"
+    echo "Installing Omarchy Super Plymouth logo..."
+    sudo install -m 0644 "$SRC_PLYMOUTH_LOGO" "$PLYMOUTH_LOGO"
   fi
-  if [[ ! -f "$BACKUP" ]]; then
-    echo "Backing up stock Plymouth logo to $BACKUP..."
-    sudo cp -p "$TARGET" "$BACKUP"
+
+  if [[ -f "$SRC_SPLASH_LOGO_QML" && -f "$SPLASH_LOGO_QML" ]]; then
+    [[ -f "$SPLASH_LOGO_QML_BAK" ]] || sudo cp -p "$SPLASH_LOGO_QML" "$SPLASH_LOGO_QML_BAK"
+    echo "Installing Omarchy Super boot/login wordmark (— SUPER —)..."
+    sudo install -m 0644 "$SRC_SPLASH_LOGO_QML" "$SPLASH_LOGO_QML"
   fi
-  echo "Installing Omarchy Super Plymouth logo to $TARGET..."
-  sudo install -m 0644 "$SOURCE" "$TARGET"
+
+  if [[ -f "$SRC_SHUTDOWN_SHIELD" ]]; then
+    [[ -f "$PLYMOUTH_SHUTDOWN_BAK" ]] || sudo cp -p "$PLYMOUTH_SHUTDOWN" "$PLYMOUTH_SHUTDOWN_BAK"
+    echo "Installing red wireframe Superman S-shield shutdown icon..."
+    sudo install -d -m 0755 "$LOGIN_DIR"
+    sudo install -m 0644 "$SRC_SHUTDOWN_SHIELD" "$LOGIN_SHUTDOWN"
+    sudo install -m 0644 "$SRC_SHUTDOWN_SHIELD" "$PLYMOUTH_SHUTDOWN"
+  fi
 fi
 
 echo "Rebuilding boot splash / initramfs..."
-if command -v omarchy-boot-rebuild >/dev/null 2>&1; then
+if command -v omarchy-update-boot-splash >/dev/null 2>&1; then
+  sudo omarchy-update-boot-splash
+elif command -v omarchy-boot-rebuild >/dev/null 2>&1; then
   sudo omarchy-boot-rebuild
 elif command -v limine-mkinitcpio >/dev/null 2>&1; then
   sudo limine-mkinitcpio
@@ -38,4 +60,4 @@ else
   sudo mkinitcpio -P
 fi
 
-echo "Done! Reboot to see the updated boot splash."
+echo "Done! Reboot or shut down to see your updated hero-blue boot splash and red S-shield shutdown screen."
